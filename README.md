@@ -1,36 +1,37 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# SEMED - Controle do Setor de TI
 
-## Getting Started
+Aplicação para controlar o estoque e a saída de cartuchos, além do recebimento e da devolução de computadores. Os registros são compartilhados entre usuários autenticados pelo Supabase.
 
-First, run the development server:
+## Configuração do Supabase
+
+1. Crie um projeto Supabase. O plano gratuito pode ter limites de uso e de disponibilidade; confira as condições atuais no painel do serviço.
+2. No **SQL Editor** do projeto, execute o conteúdo de [`supabase/migrations/20261209161500_create_ti_control_tables.sql`](./supabase/migrations/20261209161500_create_ti_control_tables.sql). Isso cria as tabelas, as políticas de segurança e as funções transacionais usadas pela aplicação.
+3. Em **Authentication**, mantenha o provedor de e-mail habilitado, desative a criação pública de contas e crie uma conta para cada integrante autorizado da equipe.
+4. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
+
+   ```env
+   NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sua-chave-publishable
+   ```
+
+   Não use nem compartilhe uma chave `service_role` ou outra chave secreta no navegador. O acesso às tabelas é limitado por políticas RLS a usuários autenticados. O arquivo `.env.local` não deve ser enviado ao Git.
+
+## Executar localmente
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Abra http://localhost:3000 e entre com uma conta criada no Supabase. Sem as variáveis de ambiente, a tela informa que a conexão precisa ser configurada.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Importar dados antigos do navegador
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Depois de executar a migração SQL e entrar na aplicação, se o banco estiver vazio, o sistema procura os dados da versão anterior na chave `semed_spa_ti` do `localStorage` **desse navegador** e oferece a importação. Confirme em **Importar dados**. A operação é transacional e só é permitida quando as quatro tabelas estão vazias; a cópia local não é apagada. Se o banco já tiver registros, a importação não é executada automaticamente para evitar duplicações.
 
-## Learn More
+## Validar alterações
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+npm run lint
+npm run build
+```

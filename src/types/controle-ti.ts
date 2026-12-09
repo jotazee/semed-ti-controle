@@ -18,6 +18,7 @@ export type Recibo = {
 };
 
 export type SaidaCartucho = {
+  id: string;
   data: string;
   codigo: string;
   modelo: string;
@@ -32,7 +33,7 @@ export type SaidaCartucho = {
 };
 
 export type PcEscola = {
-  id: number;
+  id: string;
   dataEntrada: string;
   escola: string;
   patrimonio: string;
@@ -42,7 +43,7 @@ export type PcEscola = {
 };
 
 export type PcSede = {
-  id: number;
+  id: string;
   dataEntrada: string;
   setor: string;
   patrimonio: string;

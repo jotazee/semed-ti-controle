@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   Check,
   Eraser,
+  LogOut,
   Printer,
   School,
   Building2,
@@ -14,6 +15,21 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
+import type { User } from "@supabase/supabase-js";
+import {
+  carregarDados,
+  devolverPcEscola,
+  devolverPcSede,
+  importarDadosLegados,
+  lerDadosLocais,
+  salvarCartucho,
+  salvarPcEscola,
+  salvarPcSede,
+  salvarSaida,
+  supabase,
+  supabaseConfigured,
+} from "@/services/supabase";
 import type {
   ControleData,
   PcEscola,
@@ -23,26 +39,35 @@ import type {
   TabId,
 } from "@/types/controle-ti";
 
-const STORAGE_KEY = "semed_spa_ti";
-
 const emptyData: ControleData = {
   cartuchos: [],
   saidas: [],
   pcEscolas: [],
   pcSede: [],
 };
+const migrationDismissedKey = "semed_spa_ti_migration_dismissed";
 
 type AcaoPendente =
   | { tipo: "CARTUCHO"; dados: SaidaCartucho }
-  | { tipo: "PC_ESCOLA"; id: number; pc: PcEscola }
-  | { tipo: "PC_SEDE"; id: number; pc: PcSede };
+  | { tipo: "PC_ESCOLA"; id: string; pc: PcEscola }
+  | { tipo: "PC_SEDE"; id: string; pc: PcSede };
 
 export default function ControleTi() {
   const [aba, setAba] = useState<TabId>("cartuchos");
   const [dados, setDados] = useState<ControleData>(emptyData);
-  const [carregado, setCarregado] = useState(false);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
+  const [usuario, setUsuario] = useState<User | null>(null);
+  const [autenticacaoPronta, setAutenticacaoPronta] = useState(false);
+  const [dadosDoUsuario, setDadosDoUsuario] = useState<string | null>(null);
+  const [erroCarregamentoBanco, setErroCarregamentoBanco] = useState("");
+  const [tentativaBanco, setTentativaBanco] = useState(0);
+  const [email, setEmail] = useState("");
+  const [senha, setSenha] = useState("");
+  const [entrando, setEntrando] = useState(false);
+  const [candidatoMigracao, setCandidatoMigracao] = useState<ControleData | null>(null);
+  const [importando, setImportando] = useState(false);
+  const [avisoMigracao, setAvisoMigracao] = useState("");
 
   const [cadCodigo, setCadCodigo] = useState("");
   const [cadModelo, setCadModelo] = useState("");
@@ -76,21 +101,81 @@ export default function ControleTi() {
   const assinaturaDesenhadaRef = useRef(false);
 
   useEffect(() => {
-    const timeout = window.setTimeout(() => {
-      try {
-        const salvo = localStorage.getItem(STORAGE_KEY);
-        if (salvo) setDados(JSON.parse(salvo) as ControleData);
-      } catch {
-        setErro("Não foi possível carregar os dados salvos neste navegador.");
+    if (!supabase) return;
+    let ativo = true;
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (ativo) {
+        setUsuario(session?.user ?? null);
+        if (_event === "SIGNED_OUT") setDadosDoUsuario(null);
+        setAutenticacaoPronta(true);
       }
-      setCarregado(true);
-    }, 0);
-    return () => window.clearTimeout(timeout);
+    });
+
+    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+      if (!ativo) return;
+      if (sessionError) setErro("Não foi possível verificar a sessão.");
+      setUsuario(data.session?.user ?? null);
+      setAutenticacaoPronta(true);
+    });
+
+    return () => {
+      ativo = false;
+      authListener.subscription.unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
-    if (carregado) localStorage.setItem(STORAGE_KEY, JSON.stringify(dados));
-  }, [dados, carregado]);
+    const client = supabase;
+    const activeUser = usuario;
+    if (!client || !activeUser) return;
+    let ativo = true;
+    async function carregar(
+      client: NonNullable<typeof supabase>,
+      activeUser: User,
+    ) {
+      try {
+        const remoto = await carregarDados(client);
+        if (!ativo) return;
+        let local: ControleData | null = null;
+        try {
+          local = lerDadosLocais();
+        } catch (localError) {
+          setAvisoMigracao(mensagemErro(localError, "Os dados antigos não puderam ser lidos."));
+        }
+        const bancoVazio =
+          remoto.cartuchos.length === 0 &&
+          remoto.saidas.length === 0 &&
+          remoto.pcEscolas.length === 0 &&
+          remoto.pcSede.length === 0;
+        const localTemRegistros = Boolean(
+          local &&
+          (local.cartuchos.length ||
+            local.saidas.length ||
+            local.pcEscolas.length ||
+            local.pcSede.length),
+        );
+        const migracaoIgnorada = localStorage.getItem(migrationDismissedKey) === activeUser.id;
+
+        setDados(remoto);
+        setDadosDoUsuario(activeUser.id);
+        if (bancoVazio && localTemRegistros && local && !migracaoIgnorada) {
+          setCandidatoMigracao(local);
+        } else if (!bancoVazio && localTemRegistros) {
+          setAvisoMigracao(
+            "Há dados antigos neste navegador, mas o banco já contém registros. Eles não foram mesclados para evitar duplicações.",
+          );
+        }
+      } catch (loadError) {
+        if (ativo) {
+          setErroCarregamentoBanco(mensagemErro(loadError, "Não foi possível carregar os dados do Supabase."));
+        }
+      }
+    }
+    void carregar(client, activeUser);
+    return () => {
+      ativo = false;
+    };
+  }, [usuario, tentativaBanco]);
 
   useEffect(() => {
     if (!mensagem && !erro) return;
@@ -105,41 +190,85 @@ export default function ControleTi() {
     return new Date().toLocaleString("pt-BR");
   }
 
-  function salvarEntradaCartucho() {
+  async function entrar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    setEntrando(true);
+    setErro("");
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password: senha,
+    });
+    setEntrando(false);
+    if (signInError) setErro("E-mail ou senha inválidos.");
+  }
+
+  async function sair() {
+    if (!supabase) return;
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) {
+      setErro("Não foi possível encerrar a sessão.");
+    } else {
+      setDadosDoUsuario(null);
+    }
+  }
+
+  async function importarDados() {
+    if (!supabase || !usuario || !candidatoMigracao) return;
+    setImportando(true);
+    setErro("");
+    try {
+      await importarDadosLegados(supabase, candidatoMigracao);
+      const atualizados = await carregarDados(supabase);
+      setDados(atualizados);
+      setCandidatoMigracao(null);
+      setMensagem("Os dados antigos foram importados para o Supabase.");
+    } catch (importError) {
+      setErro(mensagemErro(importError, "Não foi possível importar os dados antigos."));
+    } finally {
+      setImportando(false);
+    }
+  }
+
+  function tentarCarregarNovamente() {
+    setErroCarregamentoBanco("");
+    setTentativaBanco((tentativa) => tentativa + 1);
+  }
+
+  function dispensarMigracao() {
+    if (usuario) localStorage.setItem(migrationDismissedKey, usuario.id);
+    setCandidatoMigracao(null);
+  }
+
+  async function salvarEntradaCartucho() {
+    if (!supabase) return;
     const codigo = cadCodigo.trim();
     const modelo = cadModelo.trim();
     const impressora = cadImpressora.trim();
-    if (!codigo || !modelo || cadQtd < 1) {
+    if (!codigo || !modelo || !Number.isInteger(cadQtd) || cadQtd < 1) {
       setErro("Preencha código de barras, modelo e quantidade.");
       return;
     }
 
-    setDados((atual) => {
-      const existente = atual.cartuchos.find((item) => item.codigo === codigo);
-      if (existente) {
-        return {
-          ...atual,
-          cartuchos: atual.cartuchos.map((item) =>
-            item.codigo === codigo
-              ? {
-                  ...item,
-                  estoque: item.estoque + cadQtd,
-                  modelo,
-                  impressora: impressora || item.impressora,
-                  ultimaEntrada: agora(),
-                }
-              : item,
-          ),
-        };
-      }
-      return {
-        ...atual,
-        cartuchos: [
-          ...atual.cartuchos,
-          { codigo, modelo, impressora, estoque: cadQtd, ultimaEntrada: agora() },
-        ],
-      };
+    const existente = dados.cartuchos.find((item) => item.codigo === codigo);
+    const entrada = await salvarCartucho(supabase, {
+      codigo,
+      modelo,
+      impressora: impressora || existente?.impressora || "",
+      estoque: 0,
+      ultimaEntrada: agora(),
+    }, cadQtd).catch((saveError: unknown) => {
+      setErro(mensagemErro(saveError, "Não foi possível salvar a entrada."));
+      return null;
     });
+    if (!entrada) return;
+    setDados((atual) => ({
+      ...atual,
+      cartuchos: [
+        ...atual.cartuchos.filter((item) => item.codigo !== entrada.codigo),
+        entrada,
+      ].sort((a, b) => a.codigo.localeCompare(b.codigo)),
+    }));
     setCadCodigo("");
     setCadModelo("");
     setCadImpressora("");
@@ -165,6 +294,10 @@ export default function ControleTi() {
       setErro("Bipe um código de barras válido.");
       return;
     }
+    if (!Number.isInteger(saidaQtd) || saidaQtd < 1) {
+      setErro("A quantidade deve ser maior que zero.");
+      return;
+    }
     if (item.estoque < saidaQtd) {
       setErro("Estoque insuficiente para essa quantidade.");
       return;
@@ -176,6 +309,7 @@ export default function ControleTi() {
 
     const data = agora();
     const pendente: SaidaCartucho = {
+      id: crypto.randomUUID(),
       data,
       codigo: item.codigo,
       modelo: item.modelo,
@@ -207,52 +341,56 @@ export default function ControleTi() {
     );
   }
 
-  function registrarPcEscola() {
+  async function registrarPcEscola() {
+    if (!supabase) return;
     if (!escNome.trim() || !escDefeito.trim()) {
       setErro("Informe o nome da escola e o defeito.");
       return;
     }
-    setDados((atual) => ({
-      ...atual,
-      pcEscolas: [
-        {
-          id: Date.now(),
+    const pc: PcEscola = {
+          id: crypto.randomUUID(),
           dataEntrada: agora(),
           escola: escNome.trim(),
           patrimonio: escPatrimonio.trim() || "S/N",
           defeito: escDefeito.trim(),
           status: "Em Reparo",
           comprovante: null,
-        },
-        ...atual.pcEscolas,
-      ],
-    }));
+        };
+    try {
+      await salvarPcEscola(supabase, pc);
+      setDados((atual) => ({ ...atual, pcEscolas: [pc, ...atual.pcEscolas] }));
+    } catch (saveError) {
+      setErro(mensagemErro(saveError, "Não foi possível registrar o computador."));
+      return;
+    }
     setEscNome("");
     setEscPatrimonio("");
     setEscDefeito("");
     setMensagem("Entrada do computador registrada.");
   }
 
-  function registrarPcSede() {
+  async function registrarPcSede() {
+    if (!supabase) return;
     if (!sedeSetor.trim() || !sedeDefeito.trim()) {
       setErro("Informe o setor da sede e o defeito.");
       return;
     }
-    setDados((atual) => ({
-      ...atual,
-      pcSede: [
-        {
-          id: Date.now(),
+    const pc: PcSede = {
+          id: crypto.randomUUID(),
           dataEntrada: agora(),
           setor: sedeSetor.trim(),
           patrimonio: sedePatrimonio.trim() || "S/N",
           defeito: sedeDefeito.trim(),
           status: "Em Manutenção",
           comprovante: null,
-        },
-        ...atual.pcSede,
-      ],
-    }));
+        };
+    try {
+      await salvarPcSede(supabase, pc);
+      setDados((atual) => ({ ...atual, pcSede: [pc, ...atual.pcSede] }));
+    } catch (saveError) {
+      setErro(mensagemErro(saveError, "Não foi possível registrar o chamado."));
+      return;
+    }
     setSedeSetor("");
     setSedePatrimonio("");
     setSedeDefeito("");
@@ -260,7 +398,8 @@ export default function ControleTi() {
   }
 
   function prepararDevolucaoEscola(pc: PcEscola | PcSede) {
-    const escola = pc as PcEscola;
+    if (!("escola" in pc)) return;
+    const escola = pc;
     setAcaoPendente({ tipo: "PC_ESCOLA", id: escola.id, pc: escola });
     abrirAssinatura(
       `Devolução de PC — Escola: ${escola.escola} | Patrimônio: ${escola.patrimonio} | Defeito: ${escola.defeito}`,
@@ -268,7 +407,8 @@ export default function ControleTi() {
   }
 
   function prepararDevolucaoSede(pc: PcEscola | PcSede) {
-    const sede = pc as PcSede;
+    if (!("setor" in pc)) return;
+    const sede = pc;
     setAcaoPendente({ tipo: "PC_SEDE", id: sede.id, pc: sede });
     abrirAssinatura(
       `Devolução de PC Locado — Setor: ${sede.setor} | ID: ${sede.patrimonio} | Defeito: ${sede.defeito}`,
@@ -335,7 +475,8 @@ export default function ControleTi() {
     setAcaoPendente(null);
   }
 
-  function confirmarEntrega() {
+  async function confirmarEntrega() {
+    if (!supabase) return;
     if (!recebedor.trim()) {
       setErro("Informe o nome de quem está retirando.");
       return;
@@ -346,95 +487,101 @@ export default function ControleTi() {
     }
     if (!acaoPendente) return;
 
-    const assinatura = canvasRef.current?.toDataURL("image/png") || "";
-
-    if (acaoPendente.tipo === "CARTUCHO") {
-      const saida = acaoPendente.dados;
-      const recibo: Recibo = {
-        ...saida.recibo,
-        recebedor: recebedor.trim(),
-        documento: documento.trim(),
-        assinatura,
-      };
-      const registro: SaidaCartucho = {
-        ...saida,
-        recebedor: recebedor.trim(),
-        documento: documento.trim(),
-        assinatura,
-        recibo,
-      };
-      setDados((atual) => ({
-        ...atual,
-        cartuchos: atual.cartuchos.map((item) =>
-          item.codigo === saida.codigo ? { ...item, estoque: item.estoque - saida.qtd } : item,
-        ),
-        saidas: [registro, ...atual.saidas],
-      }));
-      setSaidaCodigo("");
-      setSaidaModelo("");
-      setSaidaDestino("");
-      setSaidaImpressoraUso("");
-      setSaidaQtd(1);
-      setReciboImpressao(recibo);
+    const assinatura = canvasRef.current?.toDataURL("image/png");
+    if (!assinatura) {
+      setErro("Não foi possível capturar a assinatura.");
+      return;
     }
 
-    if (acaoPendente.tipo === "PC_ESCOLA") {
-      const pc = acaoPendente.pc;
-      const data = agora();
-      const recibo: Recibo = {
-        titulo: "COMPROVANTE DE DEVOLUÇÃO DE COMPUTADOR",
-        data,
-        linhas: [
-          `Data Entrada: ${pc.dataEntrada}`,
-          `Escola: ${pc.escola}`,
-          `Patrimônio: ${pc.patrimonio}`,
-          `Defeito Informado: ${pc.defeito}`,
-        ],
-        recebedor: recebedor.trim(),
-        documento: documento.trim(),
-        assinatura,
-      };
-      setDados((atual) => ({
-        ...atual,
-        pcEscolas: atual.pcEscolas.map((item) =>
-          item.id === acaoPendente.id
-            ? { ...item, status: `Entregue em ${data}`, comprovante: recibo }
-            : item,
-        ),
-      }));
-      setReciboImpressao(recibo);
-    }
+    try {
+      if (acaoPendente.tipo === "CARTUCHO") {
+        const saida = acaoPendente.dados;
+        const recibo: Recibo = {
+          ...saida.recibo,
+          recebedor: recebedor.trim(),
+          documento: documento.trim(),
+          assinatura,
+        };
+        const registro: SaidaCartucho = {
+          ...saida,
+          recebedor: recebedor.trim(),
+          documento: documento.trim(),
+          assinatura,
+          recibo,
+        };
+        await salvarSaida(supabase, registro);
+        const atualizados = await carregarDados(supabase);
+        setDados(atualizados);
+        setSaidaCodigo("");
+        setSaidaModelo("");
+        setSaidaDestino("");
+        setSaidaImpressoraUso("");
+        setSaidaQtd(1);
+        setReciboImpressao(recibo);
+      }
 
-    if (acaoPendente.tipo === "PC_SEDE") {
-      const pc = acaoPendente.pc;
-      const data = agora();
-      const recibo: Recibo = {
-        titulo: "DEVOLUÇÃO DE COMPUTADOR LOCADO (SEDE)",
-        data,
-        linhas: [
-          `Data Entrada: ${pc.dataEntrada}`,
-          `Setor da Sede: ${pc.setor}`,
-          `Identificação: ${pc.patrimonio}`,
-          `Defeito Informado: ${pc.defeito}`,
-        ],
-        recebedor: recebedor.trim(),
-        documento: documento.trim(),
-        assinatura,
-      };
-      setDados((atual) => ({
-        ...atual,
-        pcSede: atual.pcSede.map((item) =>
-          item.id === acaoPendente.id
-            ? { ...item, status: `Devolvido em ${data}`, comprovante: recibo }
-            : item,
-        ),
-      }));
-      setReciboImpressao(recibo);
-    }
+      if (acaoPendente.tipo === "PC_ESCOLA") {
+        const pc = acaoPendente.pc;
+        const data = agora();
+        const recibo: Recibo = {
+          titulo: "COMPROVANTE DE DEVOLUÇÃO DE COMPUTADOR",
+          data,
+          linhas: [
+            `Data Entrada: ${pc.dataEntrada}`,
+            `Escola: ${pc.escola}`,
+            `Patrimônio: ${pc.patrimonio}`,
+            `Defeito Informado: ${pc.defeito}`,
+          ],
+          recebedor: recebedor.trim(),
+          documento: documento.trim(),
+          assinatura,
+        };
+        await devolverPcEscola(supabase, pc, recibo);
+        setDados((atual) => ({
+          ...atual,
+          pcEscolas: atual.pcEscolas.map((item) =>
+            item.id === pc.id
+              ? { ...item, status: `Entregue em ${data}`, comprovante: recibo }
+              : item,
+          ),
+        }));
+        setReciboImpressao(recibo);
+      }
 
-    setModalAberto(false);
-    setAcaoPendente(null);
-    setMensagem("Entrega confirmada e comprovante pronto.");
+      if (acaoPendente.tipo === "PC_SEDE") {
+        const pc = acaoPendente.pc;
+        const data = agora();
+        const recibo: Recibo = {
+          titulo: "DEVOLUÇÃO DE COMPUTADOR LOCADO (SEDE)",
+          data,
+          linhas: [
+            `Data Entrada: ${pc.dataEntrada}`,
+            `Setor da Sede: ${pc.setor}`,
+            `Identificação: ${pc.patrimonio}`,
+            `Defeito Informado: ${pc.defeito}`,
+          ],
+          recebedor: recebedor.trim(),
+          documento: documento.trim(),
+          assinatura,
+        };
+        await devolverPcSede(supabase, pc, recibo);
+        setDados((atual) => ({
+          ...atual,
+          pcSede: atual.pcSede.map((item) =>
+            item.id === pc.id
+              ? { ...item, status: `Devolvido em ${data}`, comprovante: recibo }
+              : item,
+          ),
+        }));
+        setReciboImpressao(recibo);
+      }
+
+      setModalAberto(false);
+      setAcaoPendente(null);
+      setMensagem("Entrega confirmada e comprovante pronto.");
+    } catch (saveError) {
+      setErro(mensagemErro(saveError, "Não foi possível salvar a devolução no Supabase."));
+    }
   }
 
   function reimprimir(recibo: Recibo) {
@@ -454,6 +601,52 @@ export default function ControleTi() {
     { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
   ];
 
+  if (!supabaseConfigured || !supabase) {
+    return (
+      <GatePage title="Configure o Supabase">
+        <p>Adicione a URL e a chave pública do projeto no arquivo <code>.env.local</code>, reinicie o servidor e configure as tabelas usando a migração do projeto.</p>
+        <p>Consulte as instruções de configuração no README.</p>
+      </GatePage>
+    );
+  }
+
+  if (!autenticacaoPronta) {
+    return <GatePage title="Verificando sessão"><p>Aguarde um momento...</p></GatePage>;
+  }
+
+  if (!usuario) {
+    return (
+      <GatePage title="Acesso ao Controle de TI">
+        <form className="login-form" onSubmit={entrar}>
+          <div className="field">
+            <label htmlFor="loginEmail">E-mail</label>
+            <input id="loginEmail" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+          </div>
+          <div className="field">
+            <label htmlFor="loginSenha">Senha</label>
+            <input id="loginSenha" type="password" autoComplete="current-password" required value={senha} onChange={(event) => setSenha(event.target.value)} />
+          </div>
+          {erro && <p className="login-error" role="alert">{erro}</p>}
+          <button className="button primary" type="submit" disabled={entrando}>{entrando ? "Entrando..." : "Entrar"}</button>
+        </form>
+        <p className="login-note">As contas da equipe devem ser criadas pelo administrador do projeto Supabase.</p>
+      </GatePage>
+    );
+  }
+
+  if (dadosDoUsuario !== usuario.id) {
+    return (
+      <GatePage title={erroCarregamentoBanco ? "Falha ao carregar o banco" : "Conectando ao Supabase"}>
+        {erroCarregamentoBanco ? (
+          <>
+            <p>{erroCarregamentoBanco}</p>
+            <button className="button primary" type="button" onClick={tentarCarregarNovamente}>Tentar novamente</button>
+          </>
+        ) : <p>Aguarde enquanto carregamos os registros...</p>}
+      </GatePage>
+    );
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -461,6 +654,10 @@ export default function ControleTi() {
         <div>
           <h1>Prefeitura Municipal de São Pedro da Aldeia</h1>
           <p>Secretaria Municipal de Educação — Controle do Setor de TI</p>
+        </div>
+        <div className="session-actions">
+          <span>{usuario.email}</span>
+          <button className="button logout-button" type="button" onClick={sair}><LogOut size={16} />Sair</button>
         </div>
       </header>
 
@@ -486,6 +683,26 @@ export default function ControleTi() {
       )}
 
       <main className="main-content">
+        {candidatoMigracao && (
+          <div className="card migration-card">
+            <div>
+              <span className="eyebrow">Importação disponível</span>
+              <h2>Encontramos dados salvos neste navegador</h2>
+              <p>Importe os registros antigos para o banco compartilhado. A importação só será aceita se o banco estiver vazio, e não apagará a cópia local.</p>
+              <p className="migration-count">
+                {candidatoMigracao.cartuchos.length} cartuchos · {candidatoMigracao.saidas.length} saídas ·{" "}
+                {candidatoMigracao.pcEscolas.length + candidatoMigracao.pcSede.length} computadores
+              </p>
+            </div>
+            <div className="migration-actions">
+              <button className="button primary" type="button" disabled={importando} onClick={importarDados}>
+                {importando ? "Importando..." : "Importar dados"}
+              </button>
+              <button className="button secondary" type="button" disabled={importando} onClick={dispensarMigracao}>Agora não</button>
+            </div>
+          </div>
+        )}
+        {avisoMigracao && <div className="migration-warning" role="status">{avisoMigracao}</div>}
         {aba === "cartuchos" && (
           <section className="panel">
             <div className="card">
@@ -673,6 +890,24 @@ function EmptyRow({ colSpan, text }: { colSpan: number; text: string }) {
   return <tr><td className="empty-row" colSpan={colSpan}>{text}</td></tr>;
 }
 
+function GatePage({ children, title }: { children: React.ReactNode; title: string }) {
+  return (
+    <main className="gate-page">
+      <section className="gate-card">
+        <div className="brand-mark gate-brand">SEMED</div>
+        <span className="eyebrow">Setor de Tecnologia da Informação</span>
+        <h1>{title}</h1>
+        {children}
+      </section>
+    </main>
+  );
+}
+
+function mensagemErro(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) return `${fallback} ${error.message}`;
+  return fallback;
+}
+
 type PcTableProps = {
   tipo: "escola" | "sede";
   dados: PcEscola[] | PcSede[];
@@ -711,7 +946,7 @@ function PcTable(props: PcTableProps) {
             <thead><tr><th>Entrada</th><th>{isEscola ? "Escola" : "Setor"}</th><th>{isEscola ? "Patrimônio" : "Identificação"}</th><th>Defeito</th><th>Status</th><th>Ação</th></tr></thead>
             <tbody>
               {props.dados.length === 0 ? <EmptyRow colSpan={6} text={isEscola ? "Nenhum computador de escola registrado." : "Nenhum computador locado registrado."} /> : props.dados.map((pc) => {
-                const nome = isEscola ? (pc as PcEscola).escola : (pc as PcSede).setor;
+                const nome = "escola" in pc ? pc.escola : pc.setor;
                 return (
                   <tr key={pc.id}><td>{pc.dataEntrada}</td><td><strong>{nome}</strong></td><td>{pc.patrimonio}</td><td>{pc.defeito}</td><td><span className={pc.comprovante ? "badge ok" : "badge pending"}>{pc.status}</span></td>
                     <td>{pc.comprovante ? <button className="icon-button" type="button" onClick={() => props.reimprimir(pc.comprovante!)} title="Reimprimir"><Printer size={16} /></button> : <button className="button compact success" type="button" onClick={() => props.devolver(pc)}>{isEscola ? "Entregar" : "Devolver"}</button>}</td>

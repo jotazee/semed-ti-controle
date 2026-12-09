@@ -43,6 +43,8 @@ button, input, select { font: inherit; }
 }
 .topbar h1 { margin: 0; font-size: 18px; }
 .topbar p { margin: 5px 0 0; font-size: 13px; opacity: 0.86; }
+.session-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 13px; }
+.logout-button { min-height: 34px; margin: 0; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); }
 
 .tabs {
   display: flex;
@@ -71,6 +73,12 @@ button, input, select { font: inherit; }
 
 .main-content { max-width: 1180px; margin: 22px auto 40px; padding: 0 18px; }
 .panel { display: grid; gap: 18px; }
+.migration-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.migration-card h2 { margin: 5px 0; color: var(--navy); font-size: 17px; }
+.migration-card p { margin: 6px 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.migration-count { color: var(--blue) !important; font-weight: 700; }
+.migration-actions { display: flex; flex: 0 0 auto; flex-direction: column; gap: 2px; }
+.migration-warning { border: 1px solid #e8c976; border-radius: 8px; padding: 12px 14px; background: #fff7df; color: #725514; font-size: 13px; }
 .card {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -187,6 +195,19 @@ th { background: #edf3f8; color: var(--navy); font-size: 12px; }
 .modal-actions .button { margin-top: 12px; }
 .print-area { display: none; }
 
+.gate-page { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: linear-gradient(140deg, #eaf1f7, #f8fafc); }
+.gate-card { width: min(460px, 100%); border: 1px solid var(--border); border-radius: 12px; padding: 30px; background: var(--surface); box-shadow: 0 14px 40px rgba(27,49,72,.1); }
+.gate-brand { margin: 0 auto 20px; color: var(--blue); border-color: var(--blue); }
+.gate-card > .eyebrow { display: block; text-align: center; }
+.gate-card h1 { margin: 8px 0 18px; color: var(--navy); font-size: 22px; text-align: center; }
+.gate-card p { color: #4c5d70; font-size: 14px; line-height: 1.55; }
+.gate-card code { border-radius: 4px; padding: 2px 5px; background: #edf3f8; }
+.login-form { display: grid; gap: 14px; }
+.login-form .button { width: 100%; margin-top: 2px; }
+.login-form .button:disabled, .migration-actions .button:disabled { opacity: .65; cursor: wait; }
+.login-error { margin: 0; color: #a53b3b !important; }
+.login-note { margin: 18px 0 0; color: var(--muted) !important; font-size: 12px !important; }
+
 @media (max-width: 900px) {
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -197,6 +218,12 @@ th { background: #edf3f8; color: var(--navy); font-size: 12px; }
   .brand-mark { width: 48px; height: 48px; flex-basis: 48px; }
   .topbar h1 { font-size: 14px; }
   .topbar p { font-size: 11px; }
+  .session-actions { gap: 7px; font-size: 11px; }
+  .session-actions > span { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .logout-button { padding: 7px; font-size: 0; }
+  .migration-card { align-items: stretch; flex-direction: column; gap: 6px; }
+  .migration-actions { flex-direction: row; }
+  .migration-actions .button { flex: 1; }
   .tabs { padding: 0 8px; }
   .tab { padding: 0 11px; }
   .main-content { margin-top: 14px; padding: 0 10px; }
