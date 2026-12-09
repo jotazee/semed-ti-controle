@@ -47,6 +47,7 @@ const emptyData: ControleData = {
   pcSede: [],
 };
 const migrationDismissedKey = "semed_spa_ti_migration_dismissed";
+const tonerModels = ["HP4103", "HP42540", "HP52645", "KYOCERA", "OKI4172", "PANTUM", "RICOH"];
 
 type AcaoPendente =
   | { tipo: "CARTUCHO"; dados: SaidaCartucho }
@@ -73,6 +74,7 @@ export default function ControleTi() {
 
   const [cadCodigo, setCadCodigo] = useState("");
   const [cadModelo, setCadModelo] = useState("");
+  const [filtroModelo, setFiltroModelo] = useState("");
   const [cadImpressora, setCadImpressora] = useState("");
   const [cadQtd, setCadQtd] = useState(1);
 
@@ -317,7 +319,7 @@ export default function ControleTi() {
     setSaidaCodigo(codigo);
     const item = dados.cartuchos.find((cartucho) => cartucho.codigo === codigo.trim());
     if (item) {
-      setSaidaModelo(`${item.modelo} (Saldo: ${item.estoque})`);
+      setSaidaModelo(item.modelo);
       setSaidaImpressoraUso(item.impressora);
     } else {
       setSaidaModelo("");
@@ -329,6 +331,10 @@ export default function ControleTi() {
     const item = dados.cartuchos.find((cartucho) => cartucho.codigo === saidaCodigo.trim());
     if (!item) {
       setErro("Bipe um código de barras válido.");
+      return;
+    }
+    if (item.modelo !== saidaModelo) {
+      setErro("O tipo de toner selecionado não corresponde ao código de barras.");
       return;
     }
     if (!Number.isInteger(saidaQtd) || saidaQtd < 1) {
@@ -650,6 +656,12 @@ export default function ControleTi() {
     { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={18} /> },
     { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
   ];
+  const tonerModelsDisponiveis = Array.from(
+    new Set([...tonerModels, ...dados.cartuchos.map((item) => item.modelo)]),
+  );
+  const cartuchosFiltrados = filtroModelo
+    ? dados.cartuchos.filter((item) => item.modelo === filtroModelo)
+    : dados.cartuchos;
 
   if (!modoLocal && !autenticacaoPronta) {
     return <GatePage title="Verificando sessão"><p>Aguarde um momento...</p></GatePage>;
@@ -776,8 +788,11 @@ export default function ControleTi() {
                   <input id="cadCodigo" value={cadCodigo} onChange={(e) => setCadCodigo(e.target.value)} placeholder="Passe o leitor aqui" autoFocus />
                 </div>
                 <div className="field">
-                  <label htmlFor="cadModelo">Modelo do cartucho / toner</label>
-                  <input id="cadModelo" value={cadModelo} onChange={(e) => setCadModelo(e.target.value)} placeholder="Ex.: HP 85A" />
+                  <label htmlFor="cadModelo">Tipo de toner</label>
+                  <select id="cadModelo" value={cadModelo} onChange={(e) => setCadModelo(e.target.value)}>
+                    <option value="">Selecione o tipo de toner</option>
+                    {tonerModels.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                  </select>
                 </div>
                 <div className="field">
                   <label htmlFor="cadImpressora">Impressoras compatíveis</label>
@@ -797,12 +812,19 @@ export default function ControleTi() {
                   <span className="eyebrow">Inventário</span>
                   <h2>Saldo atual no setor de TI</h2>
                 </div>
+                <div className="field inventory-filter">
+                  <label htmlFor="filtroModelo">Filtrar por toner</label>
+                  <select id="filtroModelo" value={filtroModelo} onChange={(e) => setFiltroModelo(e.target.value)}>
+                    <option value="">Todos os modelos</option>
+                    {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                  </select>
+                </div>
               </div>
               <TableWrap>
                 <table>
                   <thead><tr><th>Código</th><th>Modelo</th><th>Impressora compatível</th><th>Saldo</th><th>Última entrada</th></tr></thead>
                   <tbody>
-                    {dados.cartuchos.length === 0 ? <EmptyRow colSpan={5} text="Nenhum cartucho cadastrado." /> : dados.cartuchos.map((item) => (
+                    {cartuchosFiltrados.length === 0 ? <EmptyRow colSpan={5} text={dados.cartuchos.length === 0 ? "Nenhum cartucho cadastrado." : "Nenhum cartucho encontrado para este toner."} /> : cartuchosFiltrados.map((item) => (
                       <tr key={item.codigo}>
                         <td>{item.codigo}</td><td><strong>{item.modelo}</strong></td><td>{item.impressora || "-"}</td>
                         <td><span className={item.estoque > 0 ? "badge ok" : "badge pending"}>{item.estoque} un.</span></td><td>{item.ultimaEntrada}</td>
@@ -828,8 +850,11 @@ export default function ControleTi() {
                   <input id="saidaCodigo" value={saidaCodigo} onChange={(e) => buscarCartucho(e.target.value)} placeholder="Bipe o cartucho" />
                 </div>
                 <div className="field">
-                  <label htmlFor="saidaModelo">Modelo identificado</label>
-                  <input id="saidaModelo" value={saidaModelo} readOnly placeholder="Preenchido automaticamente" />
+                  <label htmlFor="saidaModelo">Modelo identificado / tipo de toner</label>
+                  <select id="saidaModelo" value={saidaModelo} onChange={(e) => setSaidaModelo(e.target.value)}>
+                    <option value="">Selecione ou bipe o toner</option>
+                    {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                  </select>
                 </div>
                 <div className="field">
                   <label htmlFor="saidaLocal">Destino</label>
