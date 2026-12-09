@@ -73,6 +73,9 @@ button, input, select { font: inherit; }
 
 .main-content { max-width: 1180px; margin: 22px auto 40px; padding: 0 18px; }
 .panel { display: grid; gap: 18px; }
+.local-mode-tag { border: 1px solid rgba(255,255,255,.55); border-radius: 999px; padding: 7px 10px; white-space: nowrap; }
+.local-mode-banner { display: grid; gap: 4px; margin-bottom: 18px; border: 1px solid #e8c976; border-radius: 8px; padding: 12px 15px; background: #fff7df; color: #725514; font-size: 13px; line-height: 1.45; }
+.local-mode-banner strong { font-size: 14px; }
 .migration-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
 .migration-card h2 { margin: 5px 0; color: var(--navy); font-size: 17px; }
 .migration-card p { margin: 6px 0; color: var(--muted); font-size: 13px; line-height: 1.5; }

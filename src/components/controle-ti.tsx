@@ -31,6 +31,7 @@ import {
   supabaseConfigured,
 } from "@/services/supabase";
 import type {
+  Cartucho,
   ControleData,
   PcEscola,
   PcSede,
@@ -53,6 +54,7 @@ type AcaoPendente =
   | { tipo: "PC_SEDE"; id: string; pc: PcSede };
 
 export default function ControleTi() {
+  const modoLocal = !supabaseConfigured || !supabase;
   const [aba, setAba] = useState<TabId>("cartuchos");
   const [dados, setDados] = useState<ControleData>(emptyData);
   const [mensagem, setMensagem] = useState("");
@@ -99,6 +101,31 @@ export default function ControleTi() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const desenhandoRef = useRef(false);
   const assinaturaDesenhadaRef = useRef(false);
+
+  useEffect(() => {
+    if (!modoLocal) return;
+    const timeout = window.setTimeout(() => {
+      try {
+        setDados(lerDadosLocais() ?? emptyData);
+      } catch (localError) {
+        setErro(mensagemErro(localError, "Não foi possível carregar os dados deste navegador."));
+      }
+      setDadosDoUsuario("local");
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [modoLocal]);
+
+  useEffect(() => {
+    if (!modoLocal || dadosDoUsuario !== "local") return;
+    const timeout = window.setTimeout(() => {
+      try {
+        localStorage.setItem("semed_spa_ti", JSON.stringify(dados));
+      } catch (localError) {
+        setErro(mensagemErro(localError, "Não foi possível salvar neste navegador."));
+      }
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [dados, dadosDoUsuario, modoLocal]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -241,7 +268,6 @@ export default function ControleTi() {
   }
 
   async function salvarEntradaCartucho() {
-    if (!supabase) return;
     const codigo = cadCodigo.trim();
     const modelo = cadModelo.trim();
     const impressora = cadImpressora.trim();
@@ -251,16 +277,27 @@ export default function ControleTi() {
     }
 
     const existente = dados.cartuchos.find((item) => item.codigo === codigo);
-    const entrada = await salvarCartucho(supabase, {
-      codigo,
-      modelo,
-      impressora: impressora || existente?.impressora || "",
-      estoque: 0,
-      ultimaEntrada: agora(),
-    }, cadQtd).catch((saveError: unknown) => {
-      setErro(mensagemErro(saveError, "Não foi possível salvar a entrada."));
-      return null;
-    });
+    let entrada: Cartucho | null;
+    if (supabase) {
+      entrada = await salvarCartucho(supabase, {
+        codigo,
+        modelo,
+        impressora: impressora || existente?.impressora || "",
+        estoque: 0,
+        ultimaEntrada: agora(),
+      }, cadQtd).catch((saveError: unknown) => {
+        setErro(mensagemErro(saveError, "Não foi possível salvar a entrada."));
+        return null;
+      });
+    } else {
+      entrada = {
+        codigo,
+        modelo,
+        impressora: impressora || existente?.impressora || "",
+        estoque: (existente?.estoque ?? 0) + cadQtd,
+        ultimaEntrada: agora(),
+      };
+    }
     if (!entrada) return;
     setDados((atual) => ({
       ...atual,
@@ -342,7 +379,6 @@ export default function ControleTi() {
   }
 
   async function registrarPcEscola() {
-    if (!supabase) return;
     if (!escNome.trim() || !escDefeito.trim()) {
       setErro("Informe o nome da escola e o defeito.");
       return;
@@ -356,13 +392,15 @@ export default function ControleTi() {
           status: "Em Reparo",
           comprovante: null,
         };
-    try {
-      await salvarPcEscola(supabase, pc);
-      setDados((atual) => ({ ...atual, pcEscolas: [pc, ...atual.pcEscolas] }));
-    } catch (saveError) {
-      setErro(mensagemErro(saveError, "Não foi possível registrar o computador."));
-      return;
+    if (supabase) {
+      try {
+        await salvarPcEscola(supabase, pc);
+      } catch (saveError) {
+        setErro(mensagemErro(saveError, "Não foi possível registrar o computador."));
+        return;
+      }
     }
+    setDados((atual) => ({ ...atual, pcEscolas: [pc, ...atual.pcEscolas] }));
     setEscNome("");
     setEscPatrimonio("");
     setEscDefeito("");
@@ -370,7 +408,6 @@ export default function ControleTi() {
   }
 
   async function registrarPcSede() {
-    if (!supabase) return;
     if (!sedeSetor.trim() || !sedeDefeito.trim()) {
       setErro("Informe o setor da sede e o defeito.");
       return;
@@ -384,13 +421,15 @@ export default function ControleTi() {
           status: "Em Manutenção",
           comprovante: null,
         };
-    try {
-      await salvarPcSede(supabase, pc);
-      setDados((atual) => ({ ...atual, pcSede: [pc, ...atual.pcSede] }));
-    } catch (saveError) {
-      setErro(mensagemErro(saveError, "Não foi possível registrar o chamado."));
-      return;
+    if (supabase) {
+      try {
+        await salvarPcSede(supabase, pc);
+      } catch (saveError) {
+        setErro(mensagemErro(saveError, "Não foi possível registrar o chamado."));
+        return;
+      }
     }
+    setDados((atual) => ({ ...atual, pcSede: [pc, ...atual.pcSede] }));
     setSedeSetor("");
     setSedePatrimonio("");
     setSedeDefeito("");
@@ -476,7 +515,6 @@ export default function ControleTi() {
   }
 
   async function confirmarEntrega() {
-    if (!supabase) return;
     if (!recebedor.trim()) {
       setErro("Informe o nome de quem está retirando.");
       return;
@@ -509,9 +547,21 @@ export default function ControleTi() {
           assinatura,
           recibo,
         };
-        await salvarSaida(supabase, registro);
-        const atualizados = await carregarDados(supabase);
-        setDados(atualizados);
+        if (supabase) {
+          await salvarSaida(supabase, registro);
+          const atualizados = await carregarDados(supabase);
+          setDados(atualizados);
+        } else {
+          setDados((atual) => ({
+            ...atual,
+            cartuchos: atual.cartuchos.map((item) =>
+              item.codigo === registro.codigo
+                ? { ...item, estoque: item.estoque - registro.qtd }
+                : item,
+            ),
+            saidas: [registro, ...atual.saidas],
+          }));
+        }
         setSaidaCodigo("");
         setSaidaModelo("");
         setSaidaDestino("");
@@ -536,7 +586,7 @@ export default function ControleTi() {
           documento: documento.trim(),
           assinatura,
         };
-        await devolverPcEscola(supabase, pc, recibo);
+        if (supabase) await devolverPcEscola(supabase, pc, recibo);
         setDados((atual) => ({
           ...atual,
           pcEscolas: atual.pcEscolas.map((item) =>
@@ -564,7 +614,7 @@ export default function ControleTi() {
           documento: documento.trim(),
           assinatura,
         };
-        await devolverPcSede(supabase, pc, recibo);
+        if (supabase) await devolverPcSede(supabase, pc, recibo);
         setDados((atual) => ({
           ...atual,
           pcSede: atual.pcSede.map((item) =>
@@ -601,20 +651,11 @@ export default function ControleTi() {
     { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
   ];
 
-  if (!supabaseConfigured || !supabase) {
-    return (
-      <GatePage title="Configure o Supabase">
-        <p>Adicione a URL e a chave pública do projeto no arquivo <code>.env.local</code>, reinicie o servidor e configure as tabelas usando a migração do projeto.</p>
-        <p>Consulte as instruções de configuração no README.</p>
-      </GatePage>
-    );
-  }
-
-  if (!autenticacaoPronta) {
+  if (!modoLocal && !autenticacaoPronta) {
     return <GatePage title="Verificando sessão"><p>Aguarde um momento...</p></GatePage>;
   }
 
-  if (!usuario) {
+  if (!modoLocal && !usuario) {
     return (
       <GatePage title="Acesso ao Controle de TI">
         <form className="login-form" onSubmit={entrar}>
@@ -634,7 +675,11 @@ export default function ControleTi() {
     );
   }
 
-  if (dadosDoUsuario !== usuario.id) {
+  if (modoLocal && dadosDoUsuario !== "local") {
+    return <GatePage title="Carregando o sistema"><p>Aguarde enquanto preparamos os dados locais...</p></GatePage>;
+  }
+
+  if (!modoLocal && (!usuario || dadosDoUsuario !== usuario.id)) {
     return (
       <GatePage title={erroCarregamentoBanco ? "Falha ao carregar o banco" : "Conectando ao Supabase"}>
         {erroCarregamentoBanco ? (
@@ -656,8 +701,14 @@ export default function ControleTi() {
           <p>Secretaria Municipal de Educação — Controle do Setor de TI</p>
         </div>
         <div className="session-actions">
-          <span>{usuario.email}</span>
-          <button className="button logout-button" type="button" onClick={sair}><LogOut size={16} />Sair</button>
+          {modoLocal ? (
+            <span className="local-mode-tag">Modo local</span>
+          ) : (
+            <>
+              <span>{usuario?.email}</span>
+              <button className="button logout-button" type="button" onClick={sair}><LogOut size={16} />Sair</button>
+            </>
+          )}
         </div>
       </header>
 
@@ -683,6 +734,12 @@ export default function ControleTi() {
       )}
 
       <main className="main-content">
+        {modoLocal && (
+          <div className="local-mode-banner" role="status">
+            <strong>Modo local de demonstração</strong>
+            <span>Você pode explorar e testar o sistema. Os dados ficam somente neste navegador e não são compartilhados.</span>
+          </div>
+        )}
         {candidatoMigracao && (
           <div className="card migration-card">
             <div>

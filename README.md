@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-Abra http://localhost:3000 e entre com uma conta criada no Supabase. Sem as variáveis de ambiente, a tela informa que a conexão precisa ser configurada.
+Abra http://localhost:3000 e entre com uma conta criada no Supabase. Sem as variáveis de ambiente, o sistema abre em modo local de demonstração e salva os registros somente no navegador; eles não são compartilhados entre dispositivos.
 
 ## Importar dados antigos do navegador
 
