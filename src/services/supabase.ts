@@ -66,6 +66,10 @@ type PcSedeRow = {
   comprovante: Json | null;
 };
 
+type UnidadeEscolarRow = {
+  nome: string;
+};
+
 type Database = {
   public: {
     Tables: {
@@ -73,6 +77,7 @@ type Database = {
       saidas: Table<SaidaRow, SaidaRow>;
       pcs_escolas: Table<PcEscolaRow, PcEscolaRow>;
       pcs_sede: Table<PcSedeRow, PcSedeRow>;
+      unidades_escolares: Table<UnidadeEscolarRow, UnidadeEscolarRow>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -136,6 +141,16 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
     pcEscolas: escolasResult.data.map(mapPcEscola),
     pcSede: sedeResult.data.map(mapPcSede),
   };
+}
+
+export async function carregarUnidadesEscolares(client: SupabaseClient): Promise<string[]> {
+  const { data, error } = await client
+    .from("unidades_escolares")
+    .select("nome")
+    .order("nome", { ascending: true });
+
+  if (error) throw error;
+  return data.map((unidade) => unidade.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
 export async function salvarCartucho(

@@ -19,6 +19,7 @@ import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   carregarDados,
+  carregarUnidadesEscolares,
   devolverPcEscola,
   devolverPcSede,
   importarDadosLegados,
@@ -48,6 +49,54 @@ const emptyData: ControleData = {
 };
 const migrationDismissedKey = "semed_spa_ti_migration_dismissed";
 const tonerModels = ["HP4103", "HP42540", "HP52645", "KYOCERA", "OKI4172", "PANTUM", "RICOH"];
+const unidadesEscolaresPadrao = [
+  "E. M. ANTÔNIO RODRIGUES",
+  "E. M. ANTÔNIO VAZ",
+  "E. M. AURELINO MARTINS",
+  "E. M. BARNABÉ MARIANO",
+  "E. M. CARLOTA ROCHA",
+  "E. M. CRECHE DONA CHICA",
+  "E. M. CRECHE NAIR FELIX DE ANDRADE LEITE",
+  "E. M. CRECHE PROFESSORA ISABEL",
+  "E. M. CRECHE PROFESSORA SHEILA ATALLA",
+  "E. M. CRECHE TIA FÁTIMA",
+  "E. M. CRECHE TIA MÁRCIA",
+  "E. M. DULCE JOTTA",
+  "E. M. DULCINDA JOTTA",
+  "E. M. ELÍZIO HENRIQUE",
+  "E. M. ELÍZIO IGNÁCIO",
+  "E. M. FRANCISCO PAES",
+  "E. M. GRACINEA RODRIGUES",
+  "E. M. JAMILA MOTA",
+  "E. M. JARDIM PRIMAVERA",
+  "E. M. JOSÉ TEIXEIRA PAULO",
+  "E. M. LUIZA TERRA",
+  "E. M. Mª DA GLORIA SANTOS DA MOTTA",
+  "E. M. MIRIAN ALVES",
+  "E. M. PLÍNIO DE ASSIS TAVARES",
+  "E. M. PROFª. CAROLINA",
+  "E. M. RUBEM ARRUDA",
+  "E. M. SÃO FRANCISCO",
+  "E. M. VINHATEIRO",
+  "E. MZ. ADALGIZA LOBO",
+  "E. MZ. CAPITÃO COSTA",
+  "E. MZ. ELÍZIO DA COSTA",
+  "E. MZ. JOSÉ GUIMARÃES",
+  "E. MZ. LUCINDA FRANC.",
+  "E. MZ. MANOEL MARTINS",
+  "E. MZ. MANOEL MORAES",
+  "E. MZ. PAINEIRA",
+  "E. MZ. PAULO ROBERTO MARINHO",
+  "E. MZ. PEQUIÁ",
+  "E. MZ. RETIRO",
+  "E. MZ. VIDAL DE NEGREIROS",
+  "E.M. FLONETE ALEXANDRINO",
+  "E.M. MARIA CELESTE",
+  "E.M.QUILOMBOLA ROSA",
+  "E.MZ. VITAL BRASIL",
+  "EMESPP",
+  "SEMED",
+];
 
 type AcaoPendente =
   | { tipo: "CARTUCHO"; dados: SaidaCartucho }
@@ -58,6 +107,7 @@ export default function ControleTi() {
   const modoLocal = !supabaseConfigured || !supabase;
   const [aba, setAba] = useState<TabId>("cartuchos");
   const [dados, setDados] = useState<ControleData>(emptyData);
+  const [unidades, setUnidades] = useState<string[]>(unidadesEscolaresPadrao);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
   const [usuario, setUsuario] = useState<User | null>(null);
@@ -187,6 +237,19 @@ export default function ControleTi() {
 
         setDados(remoto);
         setDadosDoUsuario(activeUser.id);
+        try {
+          const unidadesBanco = await carregarUnidadesEscolares(client);
+          if (!ativo) return;
+          if (unidadesBanco.length === 0) {
+            throw new Error("Nenhuma unidade foi cadastrada no banco.");
+          }
+          setUnidades(unidadesBanco);
+        } catch (unitsError) {
+          if (ativo) {
+            setUnidades(unidadesEscolaresPadrao);
+            setErro(mensagemErro(unitsError, "Não foi possível carregar as unidades escolares."));
+          }
+        }
         if (bancoVazio && localTemRegistros && local && !migracaoIgnorada) {
           setCandidatoMigracao(local);
         } else if (!bancoVazio && localTemRegistros) {
@@ -864,7 +927,10 @@ export default function ControleTi() {
                 </div>
                 <div className="field">
                   <label htmlFor="saidaDestino">Escola ou setor</label>
-                  <input id="saidaDestino" value={saidaDestino} onChange={(e) => setSaidaDestino(e.target.value)} placeholder="Ex.: E.M. Dulcinda / RH" />
+                  <input id="saidaDestino" list="saidaUnidades" value={saidaDestino} onChange={(e) => setSaidaDestino(e.target.value)} placeholder="Digite para filtrar uma unidade..." />
+                  <datalist id="saidaUnidades">
+                    {unidades.map((unidade) => <option key={unidade} value={unidade} />)}
+                  </datalist>
                 </div>
                 <div className="field">
                   <label htmlFor="saidaImpressora">Impressora</label>
