@@ -5,9 +5,11 @@ import {
   ArrowDownToLine,
   Check,
   Eraser,
+  LogIn,
   LogOut,
   Printer,
   School,
+  ShieldCheck,
   Building2,
   PackageCheck,
   PenLine,
@@ -19,6 +21,7 @@ import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   carregarDados,
+  carregarPerfilTI,
   carregarUnidadesEscolares,
   devolverPcEscola,
   devolverPcSede,
@@ -28,8 +31,13 @@ import {
   salvarPcEscola,
   salvarPcSede,
   salvarSaida,
+  aprovarSolicitacaoAcessoTI,
+  listarSolicitacoesAcessoTIPendentes,
+  rejeitarSolicitacaoAcessoTI,
+  solicitarAcessoTI,
   supabase,
   supabaseConfigured,
+  emailInternoDaMatricula,
 } from "@/services/supabase";
 import type {
   Cartucho,
@@ -39,7 +47,9 @@ import type {
   PcSede,
   Recibo,
   SaidaCartucho,
+  SolicitacaoAcessoTI,
   TabId,
+  UsuarioTI,
 } from "@/types/controle-ti";
 
 const emptyData: ControleData = {
@@ -107,19 +117,32 @@ type AcaoPendente =
 
 export default function ControleTi() {
   const modoLocal = !supabaseConfigured || !supabase;
+  const podeVisualizarLoginLocal =
+    process.env.NODE_ENV === "development" && modoLocal;
   const [aba, setAba] = useState<TabId>("cartuchos");
   const [dados, setDados] = useState<ControleData>(emptyData);
   const [unidades, setUnidades] = useState<string[]>(unidadesEscolaresPadrao);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
   const [usuario, setUsuario] = useState<User | null>(null);
+  const [perfilUsuario, setPerfilUsuario] = useState<UsuarioTI | null>(null);
   const [autenticacaoPronta, setAutenticacaoPronta] = useState(false);
   const [dadosDoUsuario, setDadosDoUsuario] = useState<string | null>(null);
   const [erroCarregamentoBanco, setErroCarregamentoBanco] = useState("");
   const [tentativaBanco, setTentativaBanco] = useState(0);
-  const [email, setEmail] = useState("");
+  const [solicitacoesAdmin, setSolicitacoesAdmin] = useState<SolicitacaoAcessoTI[]>([]);
+  const [carregandoSolicitacoesAdmin, setCarregandoSolicitacoesAdmin] = useState(false);
+  const [erroSolicitacoesAdmin, setErroSolicitacoesAdmin] = useState("");
+  const [solicitacaoEmProcesso, setSolicitacaoEmProcesso] = useState<number | null>(null);
+  const [loginPreviewLocal, setLoginPreviewLocal] = useState(false);
+  const [matricula, setMatricula] = useState("");
   const [senha, setSenha] = useState("");
   const [entrando, setEntrando] = useState(false);
+  const [solicitandoAcesso, setSolicitandoAcesso] = useState(false);
+  const [nomeSolicitante, setNomeSolicitante] = useState("");
+  const [matriculaSolicitante, setMatriculaSolicitante] = useState("");
+  const [enviandoSolicitacao, setEnviandoSolicitacao] = useState(false);
+  const [solicitacaoEnviada, setSolicitacaoEnviada] = useState(false);
   const [candidatoMigracao, setCandidatoMigracao] = useState<ControleData | null>(null);
   const [importando, setImportando] = useState(false);
   const [avisoMigracao, setAvisoMigracao] = useState("");
@@ -185,7 +208,10 @@ export default function ControleTi() {
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (ativo) {
         setUsuario(session?.user ?? null);
-        if (_event === "SIGNED_OUT") setDadosDoUsuario(null);
+        if (_event === "SIGNED_OUT") {
+          setDadosDoUsuario(null);
+          setPerfilUsuario(null);
+        }
         setAutenticacaoPronta(true);
       }
     });
@@ -213,6 +239,20 @@ export default function ControleTi() {
       activeUser: User,
     ) {
       try {
+        setPerfilUsuario(null);
+        setDadosDoUsuario(null);
+        setErroCarregamentoBanco("");
+        const perfil = await carregarPerfilTI(client, activeUser.id);
+        if (!ativo) return;
+        if (!perfil) {
+          setErro("Esta matrícula não está autorizada. Solicite o cadastro ao administrador.");
+          const { error: signOutError } = await client.auth.signOut();
+          if (ativo && signOutError) {
+            setErroCarregamentoBanco("Não foi possível encerrar a sessão de uma conta sem cadastro autorizado.");
+          }
+          return;
+        }
+        setPerfilUsuario(perfil);
         const remoto = await carregarDados(client);
         if (!ativo) return;
         let local: ControleData | null = null;
@@ -271,6 +311,26 @@ export default function ControleTi() {
     };
   }, [usuario, tentativaBanco]);
 
+  async function carregarSolicitacoesAdmin() {
+    const client = supabase;
+    if (!client || perfilUsuario?.papel !== "admin") {
+      setErroSolicitacoesAdmin("Somente uma conta administradora pode consultar as solicitações.");
+      return;
+    }
+
+    setCarregandoSolicitacoesAdmin(true);
+    setErroSolicitacoesAdmin("");
+    try {
+      setSolicitacoesAdmin(await listarSolicitacoesAcessoTIPendentes(client));
+    } catch (requestError) {
+      setErroSolicitacoesAdmin(
+        mensagemErro(requestError, "Não foi possível carregar as solicitações."),
+      );
+    } finally {
+      setCarregandoSolicitacoesAdmin(false);
+    }
+  }
+
   useEffect(() => {
     if (!mensagem && !erro) return;
     const timeout = window.setTimeout(() => {
@@ -286,15 +346,101 @@ export default function ControleTi() {
 
   async function entrar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!supabase) return;
+    const matriculaNormalizada = matricula.trim();
+    if (!/^\d+$/.test(matriculaNormalizada)) {
+      setErro("A matrícula deve conter apenas números.");
+      return;
+    }
+    if (!supabase) {
+      setErro("Prévia local: configure o Supabase para testar a autenticação.");
+      return;
+    }
+
     setEntrando(true);
     setErro("");
-    const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password: senha,
-    });
-    setEntrando(false);
-    if (signInError) setErro("E-mail ou senha inválidos.");
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({
+        email: emailInternoDaMatricula(matriculaNormalizada),
+        password: senha,
+      });
+      if (signInError) setErro("Matrícula ou senha inválidas.");
+    } catch (signInError) {
+      setErro(mensagemErro(signInError, "Não foi possível iniciar a sessão."));
+    } finally {
+      setEntrando(false);
+    }
+  }
+
+  async function enviarSolicitacaoAcesso(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const nome = nomeSolicitante.trim().replace(/\s+/g, " ");
+    const matriculaNormalizada = matriculaSolicitante.trim();
+
+    if (nome.length < 2 || nome.length > 120) {
+      setErro("Informe o nome completo (de 2 a 120 caracteres).");
+      return;
+    }
+    if (!/^\d{1,20}$/.test(matriculaNormalizada)) {
+      setErro("A matrícula deve conter de 1 a 20 números.");
+      return;
+    }
+    if (!supabase) {
+      setErro("Prévia local: conecte o Supabase para enviar a solicitação.");
+      return;
+    }
+
+    setEnviandoSolicitacao(true);
+    setErro("");
+    setSolicitacaoEnviada(false);
+    try {
+      await solicitarAcessoTI(supabase, nome, matriculaNormalizada);
+      setSolicitacaoEnviada(true);
+    } catch (requestError) {
+      setErro(mensagemErro(requestError, "Não foi possível enviar a solicitação ao Supabase."));
+    } finally {
+      setEnviandoSolicitacao(false);
+    }
+  }
+
+  async function processarSolicitacaoAcesso(
+    solicitacao: SolicitacaoAcessoTI,
+    decisao: "aprovar" | "rejeitar",
+  ) {
+    const client = supabase;
+    if (!client || perfilUsuario?.papel !== "admin") {
+      setErro("Somente uma conta administradora pode processar solicitações.");
+      return;
+    }
+
+    setSolicitacaoEmProcesso(solicitacao.id);
+    setErro("");
+    try {
+      if (decisao === "aprovar") {
+        await aprovarSolicitacaoAcessoTI(
+          client,
+          solicitacao.id,
+          emailInternoDaMatricula(solicitacao.matricula),
+        );
+        setMensagem(`Acesso liberado para a matrícula ${solicitacao.matricula}.`);
+      } else {
+        await rejeitarSolicitacaoAcessoTI(client, solicitacao.id);
+        setMensagem(`Solicitação da matrícula ${solicitacao.matricula} rejeitada.`);
+      }
+      setSolicitacoesAdmin((solicitacoes) =>
+        solicitacoes.filter((item) => item.id !== solicitacao.id),
+      );
+    } catch (requestError) {
+      setErro(
+        mensagemErro(
+          requestError,
+          decisao === "aprovar"
+            ? "Não foi possível aprovar a solicitação."
+            : "Não foi possível rejeitar a solicitação.",
+        ),
+      );
+    } finally {
+      setSolicitacaoEmProcesso(null);
+    }
   }
 
   async function sair() {
@@ -374,6 +520,7 @@ export default function ControleTi() {
         quantidade: cadQtd,
         registradoPor: null,
         registradoPorEmail: null,
+        registradoPorNome: null,
       };
       setDados((atual) => ({
         ...atual,
@@ -435,6 +582,7 @@ export default function ControleTi() {
       impressoraUso: "",
       registradoPor: usuario?.id ?? null,
       registradoPorEmail: usuario?.email ?? null,
+      registradoPorNome: perfilUsuario?.nome ?? null,
       qtd: saidaQtd,
       recebedor: "",
       documento: "",
@@ -474,8 +622,10 @@ export default function ControleTi() {
       comprovante: null,
       registradoPor: usuario?.id ?? null,
       registradoPorEmail: usuario?.email ?? null,
+      registradoPorNome: perfilUsuario?.nome ?? null,
       finalizadoPor: null,
       finalizadoPorEmail: null,
+      finalizadoPorNome: null,
       finalizadoEm: null,
     };
     let registro = pc;
@@ -509,8 +659,10 @@ export default function ControleTi() {
       comprovante: null,
       registradoPor: usuario?.id ?? null,
       registradoPorEmail: usuario?.email ?? null,
+      registradoPorNome: perfilUsuario?.nome ?? null,
       finalizadoPor: null,
       finalizadoPorEmail: null,
+      finalizadoPorNome: null,
       finalizadoEm: null,
     };
     let registro = pc;
@@ -686,6 +838,7 @@ export default function ControleTi() {
               comprovante: recibo,
               finalizadoPor: usuario?.id ?? null,
               finalizadoPorEmail: usuario?.email ?? null,
+              finalizadoPorNome: perfilUsuario?.nome ?? null,
               finalizadoEm: data,
             };
         setDados((atual) => ({
@@ -721,6 +874,7 @@ export default function ControleTi() {
               comprovante: recibo,
               finalizadoPor: usuario?.id ?? null,
               finalizadoPorEmail: usuario?.email ?? null,
+              finalizadoPorNome: perfilUsuario?.nome ?? null,
               finalizadoEm: data,
             };
         setDados((atual) => ({
@@ -755,6 +909,9 @@ export default function ControleTi() {
     { id: "saidas", label: "Saída", icon: <ArrowDownToLine size={18} /> },
     { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={18} /> },
     { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
+    ...(perfilUsuario?.papel === "admin"
+      ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={18} /> }]
+      : []),
   ];
   const tonerModelsDisponiveis = Array.from(
     new Set([...tonerModels, ...dados.cartuchos.map((item) => item.modelo)]),
@@ -767,23 +924,173 @@ export default function ControleTi() {
     return <GatePage title="Verificando sessão"><p>Aguarde um momento...</p></GatePage>;
   }
 
-  if (!modoLocal && !usuario) {
+  if ((!modoLocal && !usuario) || (podeVisualizarLoginLocal && loginPreviewLocal)) {
     return (
-      <GatePage title="Acesso restrito ao Setor de TI">
-        <form className="login-form" onSubmit={entrar}>
-          <div className="field">
-            <label htmlFor="loginEmail">E-mail</label>
-            <input id="loginEmail" type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} />
+      <main className="login-page">
+        <section className="login-card" aria-label="Acesso ao Controle do Setor de TI">
+          <div className="login-brand-panel">
+            <div className="login-crest-shell">
+              <Image
+                src="/brasao-sao-pedro-da-aldeia.png"
+                alt="Brasão de São Pedro da Aldeia"
+                width={64}
+                height={64}
+                className="login-crest"
+              />
+            </div>
+            <p className="login-brand-kicker">Prefeitura Municipal de São Pedro da Aldeia</p>
+            <h1>Secretaria Municipal de Educação</h1>
+            <p className="login-brand-copy">
+              Gestão de equipamentos, estoque e chamados de tecnologia em um só lugar.
+            </p>
+            <div className="login-restricted">
+              <ShieldCheck size={18} aria-hidden="true" />
+              <span>Acesso exclusivo à equipe autorizada de TI</span>
+            </div>
           </div>
-          <div className="field">
-            <label htmlFor="loginSenha">Senha</label>
-            <input id="loginSenha" type="password" autoComplete="current-password" required value={senha} onChange={(event) => setSenha(event.target.value)} />
-          </div>
-          {erro && <p className="login-error" role="alert">{erro}</p>}
-          <button className="button primary" type="submit" disabled={entrando}>{entrando ? "Entrando..." : "Entrar"}</button>
-        </form>
-        <p className="login-note">Apenas contas criadas pelo administrador do projeto Supabase podem acessar.</p>
-      </GatePage>
+
+          <section className="login-form-panel" aria-labelledby="login-title">
+            {solicitandoAcesso ? (
+              <>
+                <span className="eyebrow">Solicitação de acesso</span>
+                <h2 id="login-title">Solicitar novo usuário</h2>
+                <p className="login-intro">
+                  Informe seu nome e matrícula. O administrador analisará o pedido; nenhuma conta ou senha será criada por este formulário.
+                </p>
+                <form className="login-form" onSubmit={enviarSolicitacaoAcesso}>
+                  <div className="field">
+                    <label htmlFor="solicitacaoNome">Nome completo</label>
+                    <input
+                      id="solicitacaoNome"
+                      type="text"
+                      autoComplete="name"
+                      maxLength={120}
+                      required
+                      value={nomeSolicitante}
+                      onChange={(event) => setNomeSolicitante(event.target.value)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="solicitacaoMatricula">Matrícula</label>
+                    <input
+                      id="solicitacaoMatricula"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{1,20}"
+                      maxLength={20}
+                      required
+                      value={matriculaSolicitante}
+                      onChange={(event) => setMatriculaSolicitante(event.target.value)}
+                      placeholder="Ex.: 48013"
+                    />
+                  </div>
+                  {erro && <p className="login-error" role="alert">{erro}</p>}
+                  {solicitacaoEnviada && (
+                    <p className="login-success" role="status">
+                      <Check size={16} aria-hidden="true" />
+                      Solicitação enviada. Aguarde a análise do administrador para receber acesso.
+                    </p>
+                  )}
+                  <button
+                    className="button primary"
+                    type="submit"
+                    disabled={enviandoSolicitacao || solicitacaoEnviada}
+                  >
+                    {enviandoSolicitacao ? "Enviando..." : "Enviar solicitação"}
+                  </button>
+                </form>
+                <p className="login-note">
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  <span>O acesso só será liberado após a aprovação e o cadastro da conta pelo administrador.</span>
+                </p>
+                <button
+                  className="login-access-link"
+                  type="button"
+                  onClick={() => {
+                    setSolicitandoAcesso(false);
+                    setSolicitacaoEnviada(false);
+                    setErro("");
+                  }}
+                >
+                  Voltar ao login
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="eyebrow">Controle do Setor de TI</span>
+                <h2 id="login-title">Entrar no sistema</h2>
+                <p className="login-intro">Informe suas credenciais para continuar.</p>
+                <form className="login-form" onSubmit={entrar}>
+                  <div className="field">
+                    <label htmlFor="loginMatricula">Matrícula</label>
+                    <input
+                      id="loginMatricula"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      required
+                      value={matricula}
+                      onChange={(event) => setMatricula(event.target.value)}
+                      placeholder="Ex.: 48013"
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="loginSenha">Senha</label>
+                    <input
+                      id="loginSenha"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={senha}
+                      onChange={(event) => setSenha(event.target.value)}
+                    />
+                  </div>
+                  {erro && <p className="login-error" role="alert">{erro}</p>}
+                  <button className="button primary" type="submit" disabled={entrando}>
+                    <span>{entrando ? "Entrando..." : "Entrar"}</span>
+                    <LogIn size={18} aria-hidden="true" />
+                  </button>
+                </form>
+                <p className="login-note">
+                  <ShieldCheck size={16} aria-hidden="true" />
+                  <span>
+                    {modoLocal
+                      ? "Prévia local: a autenticação não está conectada e nenhum dado será enviado."
+                      : "Apenas contas cadastradas pelo administrador podem acessar."}
+                  </span>
+                </p>
+                <p className="login-footer">
+                  Precisa de acesso?{" "}
+                  <button
+                    className="login-access-link"
+                    type="button"
+                    onClick={() => {
+                      setSolicitandoAcesso(true);
+                      setSolicitacaoEnviada(false);
+                      setErro("");
+                    }}
+                  >
+                    Solicitar novo usuário
+                  </button>
+                </p>
+                {modoLocal && (
+                  <button
+                    className="button secondary"
+                    type="button"
+                    onClick={() => {
+                      setLoginPreviewLocal(false);
+                      setErro("");
+                    }}
+                  >
+                    Voltar à demonstração
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        </section>
+      </main>
     );
   }
 
@@ -791,7 +1098,12 @@ export default function ControleTi() {
     return <GatePage title="Carregando o sistema"><p>Aguarde enquanto preparamos os dados locais...</p></GatePage>;
   }
 
-  if (!modoLocal && (!usuario || dadosDoUsuario !== usuario.id)) {
+  if (!modoLocal && (
+    !usuario ||
+    !perfilUsuario ||
+    perfilUsuario.userId !== usuario.id ||
+    dadosDoUsuario !== usuario.id
+  )) {
     return (
       <GatePage title={erroCarregamentoBanco ? "Falha ao carregar o banco" : "Conectando ao Supabase"}>
         {erroCarregamentoBanco ? (
@@ -824,10 +1136,25 @@ export default function ControleTi() {
         </div>
         <div className="session-actions">
           {modoLocal ? (
-            <span className="local-mode-tag">Modo local</span>
+            <>
+              {podeVisualizarLoginLocal && (
+                <button
+                  className="button secondary"
+                  type="button"
+                  onClick={() => setLoginPreviewLocal(true)}
+                >
+                  Visualizar login
+                </button>
+              )}
+              <span className="local-mode-tag">Modo local</span>
+            </>
           ) : (
             <>
-              <span>{usuario?.email}</span>
+              <span>
+                {perfilUsuario
+                  ? `${perfilUsuario.nome} · Matrícula ${perfilUsuario.matricula}${perfilUsuario.papel === "admin" ? " · Administrador" : ""}`
+                  : "Usuário"}
+              </span>
               <button className="button logout-button" type="button" onClick={sair}><LogOut size={16} />Sair</button>
             </>
           )}
@@ -840,7 +1167,10 @@ export default function ControleTi() {
             key={item.id}
             type="button"
             className={aba === item.id ? "tab active" : "tab"}
-            onClick={() => setAba(item.id)}
+            onClick={() => {
+              setAba(item.id);
+              if (item.id === "admin") void carregarSolicitacoesAdmin();
+            }}
           >
             {item.icon}
             {item.label}
@@ -957,7 +1287,7 @@ export default function ControleTi() {
                           <td>{entrada.codigo}</td>
                           <td>{entrada.modelo}</td>
                           <td>{entrada.quantidade}</td>
-                          <td>{entrada.registradoPorEmail ?? "Não registrado"}</td>
+                          <td>{entrada.registradoPorNome ?? "Não registrado"}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -1033,7 +1363,7 @@ export default function ControleTi() {
                   <thead><tr><th>Data/Hora</th><th>Cartucho</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebedor</th><th>Registrado por</th><th>Ação</th></tr></thead>
                   <tbody>
                     {dados.saidas.length === 0 ? <EmptyRow colSpan={9} text="Nenhuma saída registrada." /> : dados.saidas.map((saida, index) => (
-                      <tr key={`${saida.data}-${index}`}><td>{saida.data}</td><td>{saida.modelo}</td><td>{saida.localTipo}</td><td>{saida.destino}</td><td>{saida.impressoraUso}</td><td>{saida.qtd}</td><td>{saida.recebedor}</td><td>{saida.registradoPorEmail ?? "Não registrado"}</td><td><button className="icon-button" type="button" onClick={() => reimprimir(saida.recibo)} title="Reimprimir"><Printer size={16} /></button></td></tr>
+                      <tr key={`${saida.data}-${index}`}><td>{saida.data}</td><td>{saida.modelo}</td><td>{saida.localTipo}</td><td>{saida.destino}</td><td>{saida.impressoraUso}</td><td>{saida.qtd}</td><td>{saida.recebedor}</td><td>{saida.registradoPorNome ?? "Não registrado"}</td><td><button className="icon-button" type="button" onClick={() => reimprimir(saida.recibo)} title="Reimprimir"><Printer size={16} /></button></td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -1072,6 +1402,83 @@ export default function ControleTi() {
             devolver={prepararDevolucaoSede}
             reimprimir={reimprimir}
           />
+        )}
+
+        {aba === "admin" && perfilUsuario?.papel === "admin" && (
+          <section className="panel">
+            <div className="card">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Acesso administrativo</span>
+                  <h2>Solicitações de acesso pendentes</h2>
+                </div>
+                <button
+                  className="button secondary compact"
+                  type="button"
+                  disabled={carregandoSolicitacoesAdmin || solicitacaoEmProcesso !== null}
+                  onClick={() => void carregarSolicitacoesAdmin()}
+                >
+                  Atualizar
+                </button>
+              </div>
+              <p className="admin-help">
+                Para aprovar, crie primeiro a conta em Supabase Authentication &gt; Users com o e-mail técnico mostrado. A senha é definida no Supabase, nunca neste painel.
+              </p>
+              {erroSolicitacoesAdmin && (
+                <p className="admin-error" role="alert">{erroSolicitacoesAdmin}</p>
+              )}
+              <TableWrap>
+                <table>
+                  <thead>
+                    <tr><th>Nome</th><th>Matrícula</th><th>Solicitada em</th><th>Ações</th></tr>
+                  </thead>
+                  <tbody>
+                    {carregandoSolicitacoesAdmin ? (
+                      <EmptyRow colSpan={4} text="Carregando solicitações..." />
+                    ) : solicitacoesAdmin.length === 0 ? (
+                      <EmptyRow colSpan={4} text="Nenhuma solicitação pendente." />
+                    ) : solicitacoesAdmin.map((solicitacao) => (
+                      <tr key={solicitacao.id}>
+                        <td>{solicitacao.nome}</td>
+                        <td>{solicitacao.matricula}</td>
+                        <td>{new Date(solicitacao.criadaEm).toLocaleString("pt-BR")}</td>
+                        <td>
+                          <div className="admin-actions">
+                            <code>{emailInternoDaMatricula(solicitacao.matricula)}</code>
+                            <button
+                              className="button success compact"
+                              type="button"
+                              disabled={solicitacaoEmProcesso !== null}
+                              onClick={() => {
+                                const email = emailInternoDaMatricula(solicitacao.matricula);
+                                if (window.confirm(`A conta ${email} já foi criada no Supabase? Confirmar a aprovação dará acesso ao sistema.`)) {
+                                  void processarSolicitacaoAcesso(solicitacao, "aprovar");
+                                }
+                              }}
+                            >
+                              {solicitacaoEmProcesso === solicitacao.id ? "Processando..." : "Aprovar"}
+                            </button>
+                            <button
+                              className="button secondary compact"
+                              type="button"
+                              disabled={solicitacaoEmProcesso !== null}
+                              onClick={() => {
+                                if (window.confirm(`Rejeitar a solicitação de ${solicitacao.nome}?`)) {
+                                  void processarSolicitacaoAcesso(solicitacao, "rejeitar");
+                                }
+                              }}
+                            >
+                              Rejeitar
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableWrap>
+            </div>
+          </section>
         )}
       </main>
 
@@ -1135,6 +1542,15 @@ function GatePage({ children, title }: { children: React.ReactNode; title: strin
 
 function mensagemErro(error: unknown, fallback: string) {
   if (error instanceof Error && error.message) return `${fallback} ${error.message}`;
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message
+  ) {
+    return `${fallback} ${error.message}`;
+  }
   return fallback;
 }
 
@@ -1178,7 +1594,7 @@ function PcTable(props: PcTableProps) {
               {props.dados.length === 0 ? <EmptyRow colSpan={8} text={isEscola ? "Nenhum computador de escola registrado." : "Nenhum computador locado registrado."} /> : props.dados.map((pc) => {
                 const nome = "escola" in pc ? pc.escola : pc.setor;
                 return (
-                  <tr key={pc.id}><td>{pc.dataEntrada}</td><td><strong>{nome}</strong></td><td>{pc.patrimonio}</td><td>{pc.defeito}</td><td><span className={pc.comprovante ? "badge ok" : "badge pending"}>{pc.status}</span></td><td>{pc.registradoPorEmail ?? "Não registrado"}</td><td>{pc.comprovante ? pc.finalizadoPorEmail ?? "Não registrado" : "—"}</td>
+                  <tr key={pc.id}><td>{pc.dataEntrada}</td><td><strong>{nome}</strong></td><td>{pc.patrimonio}</td><td>{pc.defeito}</td><td><span className={pc.comprovante ? "badge ok" : "badge pending"}>{pc.status}</span></td><td>{pc.registradoPorNome ?? "Não registrado"}</td><td>{pc.comprovante ? pc.finalizadoPorNome ?? "Não registrado" : "—"}</td>
                     <td>{pc.comprovante ? <button className="icon-button" type="button" onClick={() => props.reimprimir(pc.comprovante!)} title="Reimprimir"><Printer size={16} /></button> : <button className="button compact success" type="button" onClick={() => props.devolver(pc)}>{isEscola ? "Entregar" : "Devolver"}</button>}</td>
                   </tr>
                 );

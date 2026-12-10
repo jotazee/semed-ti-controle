@@ -1,4 +1,4 @@
-export type TabId = "cartuchos" | "saidas" | "pcs-escolas" | "pcs-sede";
+export type TabId = "cartuchos" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
 
 export type Cartucho = {
   codigo: string;
@@ -20,12 +20,28 @@ export type Recibo = {
 export type RegistroComAutor = {
   registradoPor: string | null;
   registradoPorEmail: string | null;
+  registradoPorNome: string | null;
 };
 
 export type RegistroFinalizado = {
   finalizadoPor: string | null;
   finalizadoPorEmail: string | null;
+  finalizadoPorNome: string | null;
   finalizadoEm: string | null;
+};
+
+export type UsuarioTI = {
+  userId: string;
+  matricula: string;
+  nome: string;
+  papel: "admin" | "operador";
+};
+
+export type SolicitacaoAcessoTI = {
+  id: number;
+  nome: string;
+  matricula: string;
+  criadaEm: string;
 };
 
 export type EntradaCartucho = RegistroComAutor & {

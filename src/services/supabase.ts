@@ -7,6 +7,8 @@ import type {
   PcSede,
   Recibo,
   SaidaCartucho,
+  SolicitacaoAcessoTI,
+  UsuarioTI,
 } from "@/types/controle-ti";
 
 type Json =
@@ -47,6 +49,7 @@ type SaidaRow = {
   recibo: Json;
   registrado_por: string | null;
   registrado_por_email: string | null;
+  registrado_por_nome: string | null;
 };
 
 type PcEscolaRow = {
@@ -59,8 +62,10 @@ type PcEscolaRow = {
   comprovante: Json | null;
   registrado_por: string | null;
   registrado_por_email: string | null;
+  registrado_por_nome: string | null;
   finalizado_por: string | null;
   finalizado_por_email: string | null;
+  finalizado_por_nome: string | null;
   finalizado_em: string | null;
 };
 
@@ -74,8 +79,10 @@ type PcSedeRow = {
   comprovante: Json | null;
   registrado_por: string | null;
   registrado_por_email: string | null;
+  registrado_por_nome: string | null;
   finalizado_por: string | null;
   finalizado_por_email: string | null;
+  finalizado_por_nome: string | null;
   finalizado_em: string | null;
 };
 
@@ -87,20 +94,48 @@ type EntradaCartuchoRow = {
   quantidade: number;
   registrado_por: string | null;
   registrado_por_email: string | null;
+  registrado_por_nome: string | null;
+};
+
+type UsuarioTiRow = {
+  user_id: string;
+  matricula: string;
+  nome: string;
+  ativo: boolean;
+  papel: "admin" | "operador";
+};
+
+type SolicitacaoAcessoTiRow = {
+  id: number;
+  nome: string;
+  matricula: string;
+  criada_em: string;
 };
 
 type UnidadeEscolarRow = {
   nome: string;
 };
 
-type SaidaInsert = Omit<SaidaRow, "registrado_por" | "registrado_por_email">;
+type SaidaInsert = Omit<SaidaRow, "registrado_por" | "registrado_por_email" | "registrado_por_nome">;
 type PcEscolaInsert = Omit<
   PcEscolaRow,
-  "registrado_por" | "registrado_por_email" | "finalizado_por" | "finalizado_por_email" | "finalizado_em"
+  | "registrado_por"
+  | "registrado_por_email"
+  | "registrado_por_nome"
+  | "finalizado_por"
+  | "finalizado_por_email"
+  | "finalizado_por_nome"
+  | "finalizado_em"
 >;
 type PcSedeInsert = Omit<
   PcSedeRow,
-  "registrado_por" | "registrado_por_email" | "finalizado_por" | "finalizado_por_email" | "finalizado_em"
+  | "registrado_por"
+  | "registrado_por_email"
+  | "registrado_por_nome"
+  | "finalizado_por"
+  | "finalizado_por_email"
+  | "finalizado_por_nome"
+  | "finalizado_em"
 >;
 
 type Database = {
@@ -112,6 +147,7 @@ type Database = {
       pcs_escolas: Table<PcEscolaRow, PcEscolaInsert>;
       pcs_sede: Table<PcSedeRow, PcSedeInsert>;
       unidades_escolares: Table<UnidadeEscolarRow, UnidadeEscolarRow>;
+      usuarios_ti: Table<UsuarioTiRow, UsuarioTiRow>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -139,6 +175,30 @@ type Database = {
         };
         Returns: undefined;
       };
+      solicitar_acesso_ti: {
+        Args: {
+          p_nome: string;
+          p_matricula: string;
+        };
+        Returns: undefined;
+      };
+      listar_solicitacoes_acesso_ti_pendentes: {
+        Args: Record<string, never>;
+        Returns: SolicitacaoAcessoTiRow[];
+      };
+      aprovar_solicitacao_acesso_ti: {
+        Args: {
+          p_solicitacao_id: number;
+          p_email: string;
+        };
+        Returns: undefined;
+      };
+      rejeitar_solicitacao_acesso_ti: {
+        Args: {
+          p_solicitacao_id: number;
+        };
+        Returns: undefined;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -156,6 +216,78 @@ export const supabase: SupabaseClient | null =
   supabaseUrl && supabasePublishableKey
     ? createClient<Database>(supabaseUrl, supabasePublishableKey)
     : null;
+
+export function emailInternoDaMatricula(matricula: string): string {
+  if (!supabaseUrl) throw new Error("A URL do Supabase não está configurada.");
+  return `${matricula}@${new URL(supabaseUrl).hostname}`;
+}
+
+export async function carregarPerfilTI(
+  client: SupabaseClient,
+  userId: string,
+): Promise<UsuarioTI | null> {
+  const { data, error } = await client
+    .from("usuarios_ti")
+    .select("user_id, matricula, nome, papel")
+    .eq("user_id", userId)
+    .eq("ativo", true)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    userId: data.user_id,
+    matricula: data.matricula,
+    nome: data.nome,
+    papel: data.papel,
+  };
+}
+
+export async function solicitarAcessoTI(
+  client: SupabaseClient,
+  nome: string,
+  matricula: string,
+): Promise<void> {
+  const { error } = await client.rpc("solicitar_acesso_ti", {
+    p_nome: nome,
+    p_matricula: matricula,
+  });
+  if (error) throw error;
+}
+
+export async function listarSolicitacoesAcessoTIPendentes(
+  client: SupabaseClient,
+): Promise<SolicitacaoAcessoTI[]> {
+  const { data, error } = await client.rpc("listar_solicitacoes_acesso_ti_pendentes");
+  if (error) throw error;
+  return data.map((solicitacao) => ({
+    id: solicitacao.id,
+    nome: solicitacao.nome,
+    matricula: solicitacao.matricula,
+    criadaEm: solicitacao.criada_em,
+  }));
+}
+
+export async function aprovarSolicitacaoAcessoTI(
+  client: SupabaseClient,
+  solicitacaoId: number,
+  email: string,
+): Promise<void> {
+  const { error } = await client.rpc("aprovar_solicitacao_acesso_ti", {
+    p_solicitacao_id: solicitacaoId,
+    p_email: email,
+  });
+  if (error) throw error;
+}
+
+export async function rejeitarSolicitacaoAcessoTI(
+  client: SupabaseClient,
+  solicitacaoId: number,
+): Promise<void> {
+  const { error } = await client.rpc("rejeitar_solicitacao_acesso_ti", {
+    p_solicitacao_id: solicitacaoId,
+  });
+  if (error) throw error;
+}
 
 export async function carregarDados(client: SupabaseClient): Promise<ControleData> {
   const [cartuchosResult, entradasResult, saidasResult, escolasResult, sedeResult] = await Promise.all([
@@ -382,19 +514,25 @@ export function lerDadosLocais(): ControleData | null {
       ? (value.entradasCartucho as EntradaCartucho[]).map((item) => ({
           ...item,
           id: String(item.id),
+          registradoPorNome: item.registradoPorNome ?? null,
         }))
       : [],
     saidas: (value.saidas as Omit<SaidaCartucho, "id">[]).map((item) => ({
       ...item,
       id: "id" in item && typeof item.id === "string" ? item.id : crypto.randomUUID(),
+      registradoPorNome: item.registradoPorNome ?? null,
     })),
     pcEscolas: (value.pcEscolas as PcEscola[]).map((item) => ({
       ...item,
       id: String(item.id),
+      registradoPorNome: item.registradoPorNome ?? null,
+      finalizadoPorNome: item.finalizadoPorNome ?? null,
     })),
     pcSede: (value.pcSede as PcSede[]).map((item) => ({
       ...item,
       id: String(item.id),
+      registradoPorNome: item.registradoPorNome ?? null,
+      finalizadoPorNome: item.finalizadoPorNome ?? null,
     })),
   };
 }
@@ -408,6 +546,7 @@ function mapEntradaCartucho(row: EntradaCartuchoRow): EntradaCartucho {
     quantidade: row.quantidade,
     registradoPor: row.registrado_por,
     registradoPorEmail: row.registrado_por_email,
+    registradoPorNome: row.registrado_por_nome,
   };
 }
 
@@ -437,6 +576,7 @@ function mapSaida(row: SaidaRow): SaidaCartucho {
     recibo: row.recibo as Recibo,
     registradoPor: row.registrado_por,
     registradoPorEmail: row.registrado_por_email,
+    registradoPorNome: row.registrado_por_nome,
   };
 }
 
@@ -451,8 +591,10 @@ function mapPcEscola(row: PcEscolaRow): PcEscola {
     comprovante: row.comprovante as Recibo | null,
     registradoPor: row.registrado_por,
     registradoPorEmail: row.registrado_por_email,
+    registradoPorNome: row.registrado_por_nome,
     finalizadoPor: row.finalizado_por,
     finalizadoPorEmail: row.finalizado_por_email,
+    finalizadoPorNome: row.finalizado_por_nome,
     finalizadoEm: row.finalizado_em,
   };
 }
@@ -468,8 +610,10 @@ function mapPcSede(row: PcSedeRow): PcSede {
     comprovante: row.comprovante as Recibo | null,
     registradoPor: row.registrado_por,
     registradoPorEmail: row.registrado_por_email,
+    registradoPorNome: row.registrado_por_nome,
     finalizadoPor: row.finalizado_por,
     finalizadoPorEmail: row.finalizado_por_email,
+    finalizadoPorNome: row.finalizado_por_nome,
     finalizadoEm: row.finalizado_em,
   };
 }
