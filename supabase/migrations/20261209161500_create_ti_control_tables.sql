@@ -46,6 +46,9 @@ alter table public.saidas enable row level security;
 alter table public.pcs_escolas enable row level security;
 alter table public.pcs_sede enable row level security;
 
+grant select on table public.cartuchos, public.saidas to authenticated;
+grant select, insert, update on table public.pcs_escolas, public.pcs_sede to authenticated;
+
 drop policy if exists "Authenticated staff can manage cartuchos" on public.cartuchos;
 drop policy if exists "Authenticated staff can read cartuchos" on public.cartuchos;
 create policy "Authenticated staff can read cartuchos"

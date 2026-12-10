@@ -12,7 +12,8 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
 6. Execute [`supabase/migrations/20261210112300_add_ti_access_requests.sql`](./supabase/migrations/20261210112300_add_ti_access_requests.sql) para habilitar pedidos de acesso enviados diretamente ao Supabase. O formulário recebe somente nome e matrícula; não cria conta nem senha e não concede acesso automaticamente.
 7. Execute [`supabase/migrations/20261210114000_add_admin_access_management.sql`](./supabase/migrations/20261210114000_add_admin_access_management.sql) para habilitar o perfil de administrador e as funções protegidas de aprovação.
 8. Execute [`supabase/migrations/20261210123000_grant_ti_data_access.sql`](./supabase/migrations/20261210123000_grant_ti_data_access.sql) para conceder aos usuários autenticados os privilégios SQL necessários às tabelas protegidas por RLS.
-9. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
+9. Execute [`supabase/migrations/20261210150000_add_cartucho_stock_adjustments.sql`](./supabase/migrations/20261210150000_add_cartucho_stock_adjustments.sql) para habilitar correções auditáveis de estoque e integrar o histórico de entradas com o controle de acesso por matrícula.
+10. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
    select id, nome, matricula, status, criada_em
@@ -40,7 +41,7 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
    A pessoa administradora verá a aba **Administração** no sistema. Para aprovar outros pedidos, primeiro crie a conta pelo painel **Authentication > Users** com o e-mail técnico `<matrícula>@<project-ref>.supabase.co`; depois use **Administração > Aprovar**. O sistema associa a conta existente à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
 
    Esse e-mail técnico não recebe mensagens; defina ou redefina a senha no Supabase e não a compartilhe por mensagem. Usuários ativos cadastrados em `usuarios_ti` podem usar o sistema; somente o perfil `admin` acessa as funções administrativas, protegidas também no banco.
-10. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
+11. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
@@ -57,6 +58,22 @@ npm run dev
 ```
 
 Abra http://localhost:3000 e entre com uma conta criada no Supabase. Sem as variáveis de ambiente, o sistema abre em modo local de demonstração e salva os registros somente no navegador; eles não são compartilhados entre dispositivos.
+
+Use **Tema escuro** no cabeçalho para alternar a aparência. A escolha fica salva neste navegador.
+
+## Testar leitor sem gravar dados
+
+O arquivo `.env.local` pode conter `NEXT_PUBLIC_DEMO_MODE=true` para abrir todas as abas em modo de demonstração, sem login ou conexão com o Supabase. Inicie o projeto com `npm run dev` e acesse http://localhost:3000. Use o leitor na etiqueta de demonstração exibida na tela; o código `TON-000000001` localiza um toner de exemplo. Entradas, saídas, ajustes, devoluções e alterações nos cadastros de computadores afetam apenas a tela atual e são descartados ao recarregar. Esse modo não grava no Supabase nem no armazenamento local do navegador.
+
+Para voltar ao modo normal, remova `NEXT_PUBLIC_DEMO_MODE=true` de `.env.local` e reinicie o servidor.
+
+## Leitura de códigos de barras de toners
+
+Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o toner estiver cadastrado, os dados são localizados; se não estiver, informe modelo e impressoras compatíveis e confira a prévia antes de confirmar a entrada. Para toners sem código do fabricante, **Gerar código interno** cria um identificador `TON-` e uma etiqueta Code 39 para impressão. O cadastro e a movimentação só são gravados após a confirmação.
+
+## Correção de estoque
+
+Use **Correção de estoque** na aba **Estoque** para remover quantidade lançada a mais sem registrar uma entrega. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
 
 ## Importar dados antigos do navegador
 

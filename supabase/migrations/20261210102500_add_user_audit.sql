@@ -151,6 +151,7 @@ revoke all on function public.registrar_entrada_cartucho(text, text, text, integ
 grant execute on function public.registrar_entrada_cartucho(text, text, text, integer, text) to authenticated;
 
 drop function if exists public.importar_dados_legados(jsonb, jsonb, jsonb, jsonb);
+drop function if exists public.importar_dados_legados(jsonb, jsonb, jsonb, jsonb, jsonb);
 
 create or replace function public.importar_dados_legados(
   p_cartuchos jsonb,

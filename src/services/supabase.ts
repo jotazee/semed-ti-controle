@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import type {
+  AjusteCartucho,
   Cartucho,
   ControleData,
   EntradaCartucho,
@@ -32,6 +33,21 @@ type CartuchoRow = {
   impressora: string;
   estoque: number;
   ultima_entrada: string;
+};
+
+type AjusteCartuchoRow = {
+  id: string;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+  motivo: string;
+  estoque_anterior: number;
+  estoque_novo: number;
+  responsavel: string;
+  registrado_por: string | null;
+  registrado_por_email: string | null;
+  registrado_por_nome: string | null;
 };
 
 type SaidaRow = {
@@ -91,6 +107,7 @@ type EntradaCartuchoRow = {
   data: string;
   codigo: string;
   modelo: string;
+  impressora: string;
   quantidade: number;
   registrado_por: string | null;
   registrado_por_email: string | null;
@@ -117,6 +134,10 @@ type UnidadeEscolarRow = {
 };
 
 type SaidaInsert = Omit<SaidaRow, "registrado_por" | "registrado_por_email" | "registrado_por_nome">;
+type EntradaCartuchoInsert = Omit<
+  EntradaCartuchoRow,
+  "registrado_por" | "registrado_por_email" | "registrado_por_nome"
+>;
 type PcEscolaInsert = Omit<
   PcEscolaRow,
   | "registrado_por"
@@ -142,7 +163,8 @@ type Database = {
   public: {
     Tables: {
       cartuchos: Table<CartuchoRow, CartuchoRow>;
-      entradas_cartucho: Table<EntradaCartuchoRow, EntradaCartuchoRow>;
+      entradas_cartucho: Table<EntradaCartuchoRow, EntradaCartuchoInsert>;
+      ajustes_cartuchos: Table<AjusteCartuchoRow, AjusteCartuchoRow>;
       saidas: Table<SaidaRow, SaidaInsert>;
       pcs_escolas: Table<PcEscolaRow, PcEscolaInsert>;
       pcs_sede: Table<PcSedeRow, PcSedeInsert>;
@@ -165,6 +187,16 @@ type Database = {
         Args: { p_codigo: string; p_quantidade: number; p_saida: Json };
         Returns: string;
       };
+      registrar_ajuste_cartucho: {
+        Args: {
+          p_ajuste_id: string;
+          p_codigo: string;
+          p_quantidade: number;
+          p_motivo: string;
+          p_data: string;
+        };
+        Returns: AjusteCartuchoRow;
+      };
       importar_dados_legados: {
         Args: {
           p_cartuchos: Json;
@@ -172,6 +204,7 @@ type Database = {
           p_pc_escolas: Json;
           p_pc_sede: Json;
           p_entradas_cartucho: Json;
+          p_ajustes: Json;
         };
         Returns: undefined;
       };
@@ -290,9 +323,17 @@ export async function rejeitarSolicitacaoAcessoTI(
 }
 
 export async function carregarDados(client: SupabaseClient): Promise<ControleData> {
-  const [cartuchosResult, entradasResult, saidasResult, escolasResult, sedeResult] = await Promise.all([
+  const [
+    cartuchosResult,
+    entradasResult,
+    ajustesResult,
+    saidasResult,
+    escolasResult,
+    sedeResult,
+  ] = await Promise.all([
     client.from("cartuchos").select("*").order("codigo"),
     client.from("entradas_cartucho").select("*").order("id", { ascending: false }),
+    client.from("ajustes_cartuchos").select("*").order("data", { ascending: false }),
     client.from("saidas").select("*").order("data", { ascending: false }),
     client.from("pcs_escolas").select("*").order("data_entrada", { ascending: false }),
     client.from("pcs_sede").select("*").order("data_entrada", { ascending: false }),
@@ -300,6 +341,7 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
 
   if (cartuchosResult.error) throw cartuchosResult.error;
   if (entradasResult.error) throw entradasResult.error;
+  if (ajustesResult.error) throw ajustesResult.error;
   if (saidasResult.error) throw saidasResult.error;
   if (escolasResult.error) throw escolasResult.error;
   if (sedeResult.error) throw sedeResult.error;
@@ -307,6 +349,7 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
   return {
     cartuchos: cartuchosResult.data.map(mapCartucho),
     entradasCartucho: entradasResult.data.map(mapEntradaCartucho),
+    ajustes: ajustesResult.data.map(mapAjusteCartucho),
     saidas: saidasResult.data.map(mapSaida),
     pcEscolas: escolasResult.data.map(mapPcEscola),
     pcSede: sedeResult.data.map(mapPcSede),
@@ -337,6 +380,21 @@ export async function salvarCartucho(
   });
   if (error) throw error;
   return mapCartucho(data);
+}
+
+export async function salvarAjusteCartucho(
+  client: SupabaseClient,
+  ajuste: Pick<AjusteCartucho, "id" | "data" | "codigo" | "quantidade" | "motivo">,
+): Promise<AjusteCartucho> {
+  const { data, error } = await client.rpc("registrar_ajuste_cartucho", {
+    p_ajuste_id: ajuste.id,
+    p_codigo: ajuste.codigo,
+    p_quantidade: ajuste.quantidade,
+    p_motivo: ajuste.motivo,
+    p_data: ajuste.data,
+  });
+  if (error) throw error;
+  return mapAjusteCartucho(data);
 }
 
 export async function salvarPcEscola(client: SupabaseClient, pc: PcEscola): Promise<PcEscola> {
@@ -480,7 +538,18 @@ export async function importarDadosLegados(
       data: item.data,
       codigo: item.codigo,
       modelo: item.modelo,
+      impressora: item.impressora,
       quantidade: item.quantidade,
+    })),
+    p_ajustes: dados.ajustes.map((item) => ({
+      id: item.id,
+      data: item.data,
+      codigo: item.codigo,
+      modelo: item.modelo,
+      quantidade: item.quantidade,
+      motivo: item.motivo,
+      estoque_anterior: item.estoqueAnterior,
+      estoque_novo: item.estoqueNovo,
     })),
   });
   if (error) throw error;
@@ -507,16 +576,34 @@ export function lerDadosLocais(): ControleData | null {
   ) {
     throw new Error("Os dados antigos deste navegador têm formato inválido.");
   }
+  if (value.entradas !== undefined && !Array.isArray(value.entradas)) {
+    throw new Error("O histórico de entradas deste navegador tem formato inválido.");
+  }
+  if (value.entradasCartucho !== undefined && !Array.isArray(value.entradasCartucho)) {
+    throw new Error("O histórico de entradas deste navegador tem formato inválido.");
+  }
+  if (value.ajustes !== undefined && !Array.isArray(value.ajustes)) {
+    throw new Error("O histórico de ajustes deste navegador tem formato inválido.");
+  }
 
   return {
     cartuchos: value.cartuchos as Cartucho[],
-    entradasCartucho: Array.isArray(value.entradasCartucho)
-      ? (value.entradasCartucho as EntradaCartucho[]).map((item) => ({
-          ...item,
-          id: String(item.id),
-          registradoPorNome: item.registradoPorNome ?? null,
-        }))
-      : [],
+    entradasCartucho: ((
+      Array.isArray(value.entradasCartucho) ? value.entradasCartucho : value.entradas
+    ) as (EntradaCartucho & { responsavel?: string })[] | undefined ?? []).map((item) => ({
+      ...item,
+      id: String(item.id ?? crypto.randomUUID()),
+      impressora: item.impressora ?? "",
+      registradoPor: item.registradoPor ?? null,
+      registradoPorEmail: item.registradoPorEmail ?? null,
+      registradoPorNome: item.registradoPorNome ?? item.responsavel ?? null,
+    })),
+    ajustes: ((value.ajustes as AjusteCartucho[] | undefined) ?? []).map((item) => ({
+      ...item,
+      registradoPor: item.registradoPor ?? null,
+      registradoPorEmail: item.registradoPorEmail ?? null,
+      registradoPorNome: item.registradoPorNome ?? null,
+    })),
     saidas: (value.saidas as Omit<SaidaCartucho, "id">[]).map((item) => ({
       ...item,
       id: "id" in item && typeof item.id === "string" ? item.id : crypto.randomUUID(),
@@ -537,19 +624,6 @@ export function lerDadosLocais(): ControleData | null {
   };
 }
 
-function mapEntradaCartucho(row: EntradaCartuchoRow): EntradaCartucho {
-  return {
-    id: String(row.id),
-    data: row.data,
-    codigo: row.codigo,
-    modelo: row.modelo,
-    quantidade: row.quantidade,
-    registradoPor: row.registrado_por,
-    registradoPorEmail: row.registrado_por_email,
-    registradoPorNome: row.registrado_por_nome,
-  };
-}
-
 function mapCartucho(row: CartuchoRow): Cartucho {
   return {
     codigo: row.codigo,
@@ -557,6 +631,37 @@ function mapCartucho(row: CartuchoRow): Cartucho {
     impressora: row.impressora,
     estoque: row.estoque,
     ultimaEntrada: row.ultima_entrada,
+  };
+}
+
+function mapEntradaCartucho(row: EntradaCartuchoRow): EntradaCartucho {
+  return {
+    id: String(row.id),
+    data: row.data,
+    codigo: row.codigo,
+    modelo: row.modelo,
+    impressora: row.impressora,
+    quantidade: row.quantidade,
+    registradoPor: row.registrado_por,
+    registradoPorEmail: row.registrado_por_email,
+    registradoPorNome: row.registrado_por_nome,
+  };
+}
+
+function mapAjusteCartucho(row: AjusteCartuchoRow): AjusteCartucho {
+  return {
+    id: row.id,
+    data: row.data,
+    codigo: row.codigo,
+    modelo: row.modelo,
+    quantidade: row.quantidade,
+    motivo: row.motivo,
+    estoqueAnterior: row.estoque_anterior,
+    estoqueNovo: row.estoque_novo,
+    responsavel: row.responsavel,
+    registradoPor: row.registrado_por,
+    registradoPorEmail: row.registrado_por_email,
+    registradoPorNome: row.registrado_por_nome,
   };
 }
 

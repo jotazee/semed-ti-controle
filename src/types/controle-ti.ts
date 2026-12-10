@@ -49,6 +49,7 @@ export type EntradaCartucho = RegistroComAutor & {
   data: string;
   codigo: string;
   modelo: string;
+  impressora: string;
   quantidade: number;
 };
 
@@ -65,6 +66,18 @@ export type SaidaCartucho = RegistroComAutor & {
   documento: string;
   assinatura: string;
   recibo: Recibo;
+};
+
+export type AjusteCartucho = RegistroComAutor & {
+  id: string;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+  motivo: string;
+  estoqueAnterior: number;
+  estoqueNovo: number;
+  responsavel: string;
 };
 
 export type PcEscola = RegistroComAutor & RegistroFinalizado & {
@@ -90,6 +103,7 @@ export type PcSede = RegistroComAutor & RegistroFinalizado & {
 export type ControleData = {
   cartuchos: Cartucho[];
   entradasCartucho: EntradaCartucho[];
+  ajustes: AjusteCartucho[];
   saidas: SaidaCartucho[];
   pcEscolas: PcEscola[];
   pcSede: PcSede[];
