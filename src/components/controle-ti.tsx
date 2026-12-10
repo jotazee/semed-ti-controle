@@ -7,29 +7,37 @@ import {
   Eraser,
   LogIn,
   LogOut,
+  MinusCircle,
+  Moon,
   Printer,
   School,
   ShieldCheck,
   Building2,
   PackageCheck,
   PenLine,
+  Sun,
   X,
 } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
+import BarcodeLabel from "@/components/barcode-label";
 import {
   carregarDados,
   carregarModelosToner,
+  carregarRelatorioMovimentacoesToner,
   carregarPerfilTI,
   carregarUnidadesEscolares,
+  fecharMesMovimentacoesToner,
+  listarMesesMovimentadosToner,
   devolverPcEscola,
   devolverPcSede,
   importarDadosLegados,
   lerDadosLocais,
   salvarCartucho,
   salvarModeloToner,
+  salvarAjusteCartucho,
   salvarPcEscola,
   salvarPcSede,
   salvarSaida,
@@ -42,27 +50,42 @@ import {
   emailInternoDaMatricula,
 } from "@/services/supabase";
 import type {
+  AjusteCartucho,
   Cartucho,
   ControleData,
+  CorToner,
   EntradaCartucho,
+  MesMovimentacoesToner,
   PcEscola,
   PcSede,
   Recibo,
+  RelatorioMovimentacaoToner,
   SaidaCartucho,
   SolicitacaoAcessoTI,
   TabId,
+  TipoSuprimento,
   UsuarioTI,
 } from "@/types/controle-ti";
 
 const emptyData: ControleData = {
   cartuchos: [],
   entradasCartucho: [],
+  ajustes: [],
   saidas: [],
   pcEscolas: [],
   pcSede: [],
 };
 const migrationDismissedKey = "semed_spa_ti_migration_dismissed";
 const tonerModelsPadrao = ["HP4103", "HP42540", "HP52645", "KYOCERA", "OKI4172", "PANTUM", "RICOH"];
+const themeStorageKey = "semed_spa_ti_theme";
+const tiposSuprimento: TipoSuprimento[] = [
+  "Toner",
+  "Cilindro",
+  "Belt",
+  "Unidade de fusão",
+  "Outro",
+];
+const coresToner: CorToner[] = ["Preto", "Ciano", "Magenta", "Amarelo"];
 const unidadesEscolaresPadrao = [
   "E. M. ANTÔNIO RODRIGUES",
   "E. M. ANTÔNIO VAZ",
@@ -111,22 +134,57 @@ const unidadesEscolaresPadrao = [
   "EMESPP",
   "SEMED",
 ];
+const demoMode = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const demoBarcode = "TON-000000001";
+
+function criarDadosDemonstracao(): ControleData {
+  return {
+    ...emptyData,
+    cartuchos: [{
+      codigo: demoBarcode,
+      tipo: "Toner",
+      cor: "Preto",
+      modelo: "Toner de demonstração",
+      impressora: "Impressora de demonstração",
+      estoque: 4,
+      ultimaEntrada: "Modo de demonstração",
+    }],
+  };
+}
 
 type AcaoPendente =
   | { tipo: "CARTUCHO"; dados: SaidaCartucho }
   | { tipo: "PC_ESCOLA"; id: string; pc: PcEscola }
   | { tipo: "PC_SEDE"; id: string; pc: PcSede };
 
+type EntradaCartuchoPendente = {
+  codigo: string;
+  tipo: TipoSuprimento;
+  cor: CorToner | null;
+  modelo: string;
+  impressora: string;
+  quantidade: number;
+  nomeEntregador: string;
+  codigoInterno: boolean;
+  novo: boolean;
+};
+
+type HistoricoMovimentacao = "entradas" | "ajustes" | "saidas";
+type AlvoImpressao = HistoricoMovimentacao | "fechamento-mensal";
+
 export default function ControleTi() {
-  const modoLocal = !supabaseConfigured || !supabase;
+  const modoLocal = !demoMode && (!supabaseConfigured || !supabase);
   const podeVisualizarLoginLocal =
     process.env.NODE_ENV === "development" && modoLocal;
   const [aba, setAba] = useState<TabId>("cartuchos");
-  const [dados, setDados] = useState<ControleData>(emptyData);
+  const [dados, setDados] = useState<ControleData>(() =>
+    demoMode ? criarDadosDemonstracao() : emptyData,
+  );
   const [modelosToner, setModelosToner] = useState<string[]>(tonerModelsPadrao);
   const [unidades, setUnidades] = useState<string[]>(unidadesEscolaresPadrao);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
+  const [temaEscuro, setTemaEscuro] = useState(false);
   const [usuario, setUsuario] = useState<User | null>(null);
   const [perfilUsuario, setPerfilUsuario] = useState<UsuarioTI | null>(null);
   const [autenticacaoPronta, setAutenticacaoPronta] = useState(false);
@@ -154,12 +212,36 @@ export default function ControleTi() {
   const [avisoMigracao, setAvisoMigracao] = useState("");
 
   const [cadCodigo, setCadCodigo] = useState("");
+  const [cadTipo, setCadTipo] = useState<TipoSuprimento>("Toner");
+  const [cadCor, setCadCor] = useState<CorToner | "">("");
   const [cadModelo, setCadModelo] = useState("");
+  const [cadOutroModelo, setCadOutroModelo] = useState("");
+  const [cadImpressora, setCadImpressora] = useState("");
   const [filtroModelo, setFiltroModelo] = useState("");
   const [cadQtd, setCadQtd] = useState(1);
+  const [nomeEntregador, setNomeEntregador] = useState("");
+  const [cadCodigoInterno, setCadCodigoInterno] = useState(false);
+  const [entradaPendente, setEntradaPendente] = useState<EntradaCartuchoPendente | null>(null);
+  const [salvandoEntrada, setSalvandoEntrada] = useState(false);
+  const [ajusteCodigo, setAjusteCodigo] = useState("");
+  const [ajusteQtd, setAjusteQtd] = useState(1);
+  const [ajusteMotivo, setAjusteMotivo] = useState("");
+  const [salvandoAjuste, setSalvandoAjuste] = useState(false);
+  const [mesesMovimentados, setMesesMovimentados] = useState<MesMovimentacoesToner[] | null>(null);
+  const [erroFechamentos, setErroFechamentos] = useState("");
+  const [tentativaFechamentos, setTentativaFechamentos] = useState(0);
+  const [mesArquivoConfirmado, setMesArquivoConfirmado] = useState("");
+  const [fechandoMes, setFechandoMes] = useState("");
+  const [carregandoRelatorioMes, setCarregandoRelatorioMes] = useState("");
+  const [relatorioMensalImpressao, setRelatorioMensalImpressao] = useState<{
+    mes: string;
+    movimentos: RelatorioMovimentacaoToner[];
+  } | null>(null);
+  const [alvoImpressao, setAlvoImpressao] = useState<AlvoImpressao | null>(null);
+  const [dataAtual, setDataAtual] = useState<Date | null>(null);
 
   const [saidaCodigo, setSaidaCodigo] = useState("");
-  const [saidaModelo, setSaidaModelo] = useState("");
+  const [saidaProdutoCodigo, setSaidaProdutoCodigo] = useState("");
   const [saidaLocalTipo, setSaidaLocalTipo] = useState("Unidade Escolar");
   const [saidaDestino, setSaidaDestino] = useState("");
   const [saidaQtd, setSaidaQtd] = useState(1);
@@ -180,8 +262,35 @@ export default function ControleTi() {
   const [reciboImpressao, setReciboImpressao] = useState<Recibo | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const cadCodigoRef = useRef<HTMLInputElement>(null);
   const desenhandoRef = useRef(false);
   const assinaturaDesenhadaRef = useRef(false);
+  const chaveCalendarioFechamentos = chaveAtualizacaoFechamentos(dataAtual);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDataAtual(new Date()), 0);
+    const interval = window.setInterval(() => setDataAtual(new Date()), 60_000);
+    return () => {
+      window.clearTimeout(timeout);
+      window.clearInterval(interval);
+    };
+  }, []);
+
+  useEffect(() => {
+    let temaSalvo = "light";
+    let erroTema = "";
+    try {
+      temaSalvo = localStorage.getItem(themeStorageKey) === "dark" ? "dark" : "light";
+    } catch (storageError) {
+      erroTema = mensagemErro(storageError, "Não foi possível carregar a preferência de tema.");
+    }
+    document.documentElement.dataset.theme = temaSalvo;
+    const timeout = window.setTimeout(() => {
+      setTemaEscuro(temaSalvo === "dark");
+      if (erroTema) setErro(erroTema);
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   useEffect(() => {
     if (!modoLocal) return;
@@ -209,7 +318,7 @@ export default function ControleTi() {
   }, [dados, dadosDoUsuario, modoLocal]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (demoMode || !supabase) return;
     let ativo = true;
     const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
       if (ativo) {
@@ -217,6 +326,8 @@ export default function ControleTi() {
         if (_event === "SIGNED_OUT") {
           setDadosDoUsuario(null);
           setPerfilUsuario(null);
+          setMesesMovimentados(null);
+          setErroFechamentos("");
         }
         setAutenticacaoPronta(true);
       }
@@ -238,7 +349,7 @@ export default function ControleTi() {
   useEffect(() => {
     const client = supabase;
     const activeUser = usuario;
-    if (!client || !activeUser) return;
+    if (demoMode || !client || !activeUser) return;
     let ativo = true;
     async function carregar(
       client: NonNullable<typeof supabase>,
@@ -274,6 +385,7 @@ export default function ControleTi() {
           remoto.cartuchos.length === 0 &&
           remoto.entradasCartucho.length === 0 &&
           remoto.saidas.length === 0 &&
+          remoto.ajustes.length === 0 &&
           remoto.pcEscolas.length === 0 &&
           remoto.pcSede.length === 0;
         const localTemRegistros = Boolean(
@@ -281,6 +393,7 @@ export default function ControleTi() {
           (local.cartuchos.length ||
             local.entradasCartucho.length ||
             local.saidas.length ||
+            local.ajustes.length ||
             local.pcEscolas.length ||
             local.pcSede.length),
         );
@@ -320,6 +433,46 @@ export default function ControleTi() {
       ativo = false;
     };
   }, [usuario, tentativaBanco]);
+
+  useEffect(() => {
+    const client = supabase;
+    if (
+      demoMode ||
+      modoLocal ||
+      !client ||
+      perfilUsuario?.papel !== "admin" ||
+      !chaveCalendarioFechamentos
+    ) {
+      return;
+    }
+
+    let ativo = true;
+    void listarMesesMovimentadosToner(client)
+      .then((meses) => {
+        if (ativo) {
+          setMesesMovimentados(meses);
+          setErroFechamentos("");
+        }
+      })
+      .catch((monthsError: unknown) => {
+        if (ativo) {
+          setMesesMovimentados([]);
+          setErroFechamentos(
+            mensagemErro(monthsError, "Não foi possível carregar os fechamentos mensais."),
+          );
+        }
+      });
+
+    return () => {
+      ativo = false;
+    };
+  }, [
+    perfilUsuario?.userId,
+    perfilUsuario?.papel,
+    modoLocal,
+    chaveCalendarioFechamentos,
+    tentativaFechamentos,
+  ]);
 
   async function carregarSolicitacoesAdmin() {
     const client = supabase;
@@ -388,6 +541,17 @@ export default function ControleTi() {
 
   function agora() {
     return new Date().toLocaleString("pt-BR");
+  }
+
+  function alternarTema() {
+    const tema = temaEscuro ? "light" : "dark";
+    document.documentElement.dataset.theme = tema;
+    setTemaEscuro(tema === "dark");
+    try {
+      localStorage.setItem(themeStorageKey, tema);
+    } catch (storageError) {
+      setErro(mensagemErro(storageError, "Não foi possível salvar a preferência de tema."));
+    }
   }
 
   async function entrar(event: FormEvent<HTMLFormElement>) {
@@ -526,82 +690,379 @@ export default function ControleTi() {
     setCandidatoMigracao(null);
   }
 
-  async function salvarEntradaCartucho() {
-    const codigo = cadCodigo.trim();
-    const modelo = cadModelo.trim();
-    if (!codigo || !modelo || !Number.isInteger(cadQtd) || cadQtd < 1) {
-      setErro("Preencha código de barras, modelo e quantidade.");
+  function gerarCodigoInterno(tipo: TipoSuprimento) {
+    let codigo = "";
+    const prefixo = tipo === "Toner" ? "TON" : "SUP";
+    do {
+      const [valor] = crypto.getRandomValues(new Uint32Array(1));
+      codigo = `${prefixo}-${String(valor % 1_000_000_000).padStart(9, "0")}`;
+    } while (dados.cartuchos.some((item) => item.codigo === codigo));
+    return codigo;
+  }
+
+  function prepararEntradaCartucho() {
+    const codigoInformado = cadCodigo.trim();
+    const codigo = codigoInformado || gerarCodigoInterno(cadTipo);
+    const existente = dados.cartuchos.find((item) => item.codigo === codigo);
+    const tipo = existente?.tipo ?? cadTipo;
+    const modelo = existente?.modelo ?? (
+      tipo === "Toner"
+        ? cadModelo === "__outro__" ? cadOutroModelo.trim() : cadModelo.trim()
+        : cadOutroModelo.trim()
+    );
+    const cor = tipo === "Toner"
+      ? existente?.cor ?? (cadCor || null)
+      : null;
+    const impressora = tipo === "Toner"
+      ? existente?.impressora ?? cadImpressora.trim()
+      : "";
+    const entregador = nomeEntregador.trim();
+
+    if (!modelo || !Number.isInteger(cadQtd) || cadQtd < 1) {
+      setErro("Informe o produto e uma quantidade inicial maior que zero.");
+      return;
+    }
+    if (!entregador) {
+      setErro("Informe o nome do entregador.");
       return;
     }
 
-    const existente = dados.cartuchos.find((item) => item.codigo === codigo);
+    if (!codigoInformado) {
+      setCadCodigo(codigo);
+      setCadCodigoInterno(true);
+    }
+
+    setErro("");
+    setEntradaPendente({
+      codigo,
+      tipo,
+      cor,
+      modelo,
+      impressora,
+      quantidade: cadQtd,
+      nomeEntregador: entregador,
+      codigoInterno: cadCodigoInterno || !codigoInformado,
+      novo: !existente,
+    });
+    setMensagem("Prévia pronta. Nada foi gravado; revise antes de confirmar.");
+  }
+
+  function buscarCartuchoCadastro(codigo: string) {
+    const valor = codigo.trim();
+    const existente = dados.cartuchos.find((item) => item.codigo === valor);
+    const codigoAnteriorCadastrado = dados.cartuchos.some(
+      (item) => item.codigo === cadCodigo.trim(),
+    );
+    setCadCodigo(codigo);
+    setEntradaPendente(null);
+    setErro("");
+
+    if (existente) {
+      setCadTipo(existente.tipo);
+      setCadCor(existente.cor ?? "");
+      setCadModelo(existente.tipo === "Toner" ? existente.modelo : "");
+      setCadOutroModelo(existente.tipo === "Toner" ? "" : existente.modelo);
+      setCadImpressora(existente.impressora);
+      setCadCodigoInterno(false);
+      setMensagem(`Produto localizado: ${descreverProduto(existente.tipo, existente.cor, existente.modelo)} (saldo: ${existente.estoque}).`);
+    } else {
+      if (cadCodigoInterno || codigoAnteriorCadastrado) {
+        setCadTipo("Toner");
+        setCadCor("");
+        setCadModelo("");
+        setCadOutroModelo("");
+        setCadImpressora("");
+      }
+      setCadCodigoInterno(false);
+      setMensagem("");
+    }
+  }
+
+  async function confirmarEntradaCartucho() {
+    const pendente = entradaPendente;
+    if (!pendente || salvandoEntrada || (!demoMode && !modoLocal && !supabase)) return;
+
     const data = agora();
-    if (supabase) {
-      try {
-        await salvarCartucho(supabase, {
-          codigo,
-          modelo,
-          impressora: existente?.impressora || "",
+    const movimento: EntradaCartucho = {
+      id: crypto.randomUUID(),
+      data,
+      codigo: pendente.codigo,
+      modelo: pendente.modelo,
+      impressora: pendente.impressora,
+      quantidade: pendente.quantidade,
+      nomeEntregador: pendente.nomeEntregador,
+      registradoPor: usuario?.id ?? null,
+      registradoPorEmail: usuario?.email ?? null,
+      registradoPorNome: demoMode
+        ? "Demonstração"
+        : modoLocal
+          ? "Modo local"
+          : (perfilUsuario?.nome ?? null),
+    };
+
+    setSalvandoEntrada(true);
+    setErro("");
+    try {
+      let entrada: Cartucho;
+      const existente = dados.cartuchos.find((item) => item.codigo === pendente.codigo);
+      if (demoMode) {
+        entrada = {
+          codigo: pendente.codigo,
+          tipo: existente?.tipo ?? pendente.tipo,
+          cor: existente?.cor ?? pendente.cor,
+          modelo: pendente.modelo,
+          impressora: pendente.impressora || existente?.impressora || "",
+          estoque: (existente?.estoque ?? 0) + pendente.quantidade,
+          ultimaEntrada: agora(),
+        };
+      } else if (modoLocal) {
+        entrada = {
+          codigo: pendente.codigo,
+          tipo: existente?.tipo ?? pendente.tipo,
+          cor: existente?.cor ?? pendente.cor,
+          modelo: pendente.modelo,
+          impressora: pendente.impressora || existente?.impressora || "",
+          estoque: (existente?.estoque ?? 0) + pendente.quantidade,
+          ultimaEntrada: agora(),
+        };
+      } else if (supabase) {
+        entrada = await salvarCartucho(supabase, {
+          codigo: pendente.codigo,
+          tipo: pendente.tipo,
+          cor: pendente.cor,
+          modelo: pendente.modelo,
+          impressora: pendente.impressora,
           estoque: 0,
           ultimaEntrada: data,
-        }, cadQtd);
-        setDados(await carregarDados(supabase));
-      } catch (saveError) {
-        setErro(mensagemErro(saveError, "Não foi possível salvar a entrada."));
-        return;
+        }, pendente.quantidade, pendente.nomeEntregador);
+      } else {
+        throw new Error("O Supabase não está configurado.");
       }
-    } else {
-      const entrada: Cartucho = {
-        codigo,
-        modelo,
-        impressora: existente?.impressora || "",
-        estoque: (existente?.estoque ?? 0) + cadQtd,
-        ultimaEntrada: data,
-      };
-      const movimento: EntradaCartucho = {
-        id: crypto.randomUUID(),
-        data,
-        codigo,
-        modelo,
-        quantidade: cadQtd,
-        registradoPor: null,
-        registradoPorEmail: null,
-        registradoPorNome: null,
-      };
+
       setDados((atual) => ({
         ...atual,
         cartuchos: [
           ...atual.cartuchos.filter((item) => item.codigo !== entrada.codigo),
           entrada,
         ].sort((a, b) => a.codigo.localeCompare(b.codigo)),
-        entradasCartucho: [movimento, ...atual.entradasCartucho],
+        entradasCartucho: [movimento, ...atual.entradasCartucho].sort(
+          (a, b) => b.data.localeCompare(a.data),
+        ),
       }));
+      setEntradaPendente(null);
+      setCadCodigo("");
+      setCadTipo("Toner");
+      setCadCor("");
+      setCadModelo("");
+      setCadOutroModelo("");
+      setCadImpressora("");
+      setCadCodigoInterno(false);
+      setCadQtd(1);
+      setNomeEntregador("");
+      window.requestAnimationFrame(() => cadCodigoRef.current?.focus());
+      setMensagem(
+        demoMode
+          ? "Entrada simulada nesta sessão; nenhum dado foi salvo."
+          : modoLocal
+            ? "Entrada registrada no modo local."
+          : "Entrada registrada no estoque.",
+      );
+    } catch (saveError) {
+      setErro(mensagemErro(saveError, "Não foi possível salvar a entrada."));
+    } finally {
+      setSalvandoEntrada(false);
     }
-    setCadCodigo("");
-    setCadModelo("");
-    setCadQtd(1);
-    setMensagem("Entrada de cartucho registrada.");
+  }
+
+  async function confirmarAjusteEstoque(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (salvandoAjuste) return;
+
+    const cartucho = dados.cartuchos.find((item) => item.codigo === ajusteCodigo);
+    if (!cartucho) {
+      setErro("Selecione um produto cadastrado para corrigir o saldo.");
+      return;
+    }
+    if (!Number.isInteger(ajusteQtd) || ajusteQtd < 1) {
+      setErro("Informe uma quantidade inteira maior que zero.");
+      return;
+    }
+    if (ajusteQtd > cartucho.estoque) {
+      setErro("A quantidade a remover não pode ser maior que o saldo atual.");
+      return;
+    }
+    const motivo = ajusteMotivo.trim();
+    if (!motivo) {
+      setErro("Informe o motivo da correção.");
+      return;
+    }
+    if (!demoMode && !modoLocal && !supabase) {
+      setErro("O Supabase não está configurado.");
+      return;
+    }
+
+    const dadosAjuste = {
+      id: crypto.randomUUID(),
+      data: new Date().toISOString(),
+      codigo: cartucho.codigo,
+      quantidade: ajusteQtd,
+      motivo,
+    };
+
+    setSalvandoAjuste(true);
+    setErro("");
+    setMensagem("");
+    try {
+      const ajuste: AjusteCartucho =
+        !demoMode && !modoLocal && supabase
+          ? await salvarAjusteCartucho(supabase, dadosAjuste)
+          : {
+              ...dadosAjuste,
+              modelo: cartucho.modelo,
+              estoqueAnterior: cartucho.estoque,
+              estoqueNovo: cartucho.estoque - ajusteQtd,
+              responsavel: perfilUsuario?.nome ?? (usuario?.email ?? "Modo local"),
+              registradoPor: usuario?.id ?? null,
+              registradoPorEmail: usuario?.email ?? null,
+              registradoPorNome: demoMode ? "Demonstração" : (perfilUsuario?.nome ?? "Modo local"),
+            };
+
+      setDados((atual) => ({
+        ...atual,
+        cartuchos: atual.cartuchos.map((item) =>
+          item.codigo === ajuste.codigo
+            ? { ...item, estoque: ajuste.estoqueNovo }
+            : item,
+        ),
+        ajustes: [ajuste, ...atual.ajustes].sort(
+          (a, b) => b.data.localeCompare(a.data),
+        ),
+      }));
+      setAjusteCodigo("");
+      setAjusteQtd(1);
+      setAjusteMotivo("");
+      setMensagem(
+        `Correção registrada: saldo de ${ajuste.estoqueAnterior} para ${ajuste.estoqueNovo} unidades.${demoMode ? " Alteração temporária da demonstração." : ""}`,
+      );
+    } catch (saveError) {
+      setErro(mensagemErro(saveError, "Não foi possível corrigir o estoque."));
+    } finally {
+      setSalvandoAjuste(false);
+    }
+  }
+
+  function imprimirEtiqueta() {
+    setReciboImpressao(null);
+    window.setTimeout(() => window.print(), 150);
+  }
+
+  function imprimirHistoricoMovimentacao(tipo: HistoricoMovimentacao) {
+    setReciboImpressao(null);
+    setAlvoImpressao(tipo);
+  }
+
+  async function imprimirRelatorioMensal(mes: string) {
+    const client = supabase;
+    if (!client || perfilUsuario?.papel !== "admin") {
+      setErroFechamentos("Somente uma conta administradora pode imprimir relatórios mensais.");
+      return;
+    }
+
+    setCarregandoRelatorioMes(mes);
+    setErroFechamentos("");
+    try {
+      const movimentos = await carregarRelatorioMovimentacoesToner(client, mes);
+      if (movimentos.length === 0) {
+        throw new Error("Não há movimentações com data reconhecida para esse mês.");
+      }
+
+      movimentos.sort(
+        (a, b) =>
+          (parseDataMovimento(a.data)?.getTime() ?? 0) -
+          (parseDataMovimento(b.data)?.getTime() ?? 0),
+      );
+      setReciboImpressao(null);
+      setRelatorioMensalImpressao({ mes, movimentos });
+      setAlvoImpressao("fechamento-mensal");
+    } catch (reportError) {
+      setErroFechamentos(
+        mensagemErro(reportError, "Não foi possível preparar o relatório mensal."),
+      );
+    } finally {
+      setCarregandoRelatorioMes("");
+    }
+  }
+
+  async function confirmarExclusaoMovimentacoes(mes: string) {
+    const client = supabase;
+    if (!client || perfilUsuario?.papel !== "admin") {
+      setErroFechamentos("Somente uma conta administradora pode fechar o mês.");
+      return;
+    }
+    if (mesArquivoConfirmado !== mes) {
+      setErroFechamentos("Confirme que o relatório foi arquivado antes de excluir os dados.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Confirma que o relatório de ${formatarMesToner(mes)} foi impresso ou salvo em PDF? ` +
+          "As movimentações desse mês serão excluídas permanentemente; o saldo atual dos produtos não será alterado.",
+      )
+    ) {
+      return;
+    }
+
+    setFechandoMes(mes);
+    setErroFechamentos("");
+    try {
+      const fechamento = await fecharMesMovimentacoesToner(client, mes);
+      const chaveMes = mes.slice(0, 7);
+      setMesesMovimentados((atuais) =>
+        atuais?.filter((item) => item.mes.slice(0, 7) !== chaveMes) ?? [],
+      );
+      setDados((atuais) => ({
+        ...atuais,
+        entradasCartucho: atuais.entradasCartucho.filter(
+          (item) => mesMovimento(item.data) !== chaveMes,
+        ),
+        saidas: atuais.saidas.filter((item) => mesMovimento(item.data) !== chaveMes),
+        ajustes: atuais.ajustes.filter((item) => mesMovimento(item.data) !== chaveMes),
+      }));
+      setMesArquivoConfirmado("");
+      setMensagem(
+        `Relatório de ${formatarMesToner(mes)} arquivado. ` +
+          `${fechamento.entradasExcluidas} entradas, ${fechamento.saidasExcluidas} saídas e ` +
+          `${fechamento.ajustesExcluidos} ajustes excluídos. O saldo dos produtos foi mantido.`,
+      );
+    } catch (closeError) {
+      setErroFechamentos(
+        mensagemErro(closeError, "Não foi possível excluir as movimentações do mês."),
+      );
+    } finally {
+      setFechandoMes("");
+    }
   }
 
   function buscarCartucho(codigo: string) {
     setSaidaCodigo(codigo);
     const item = dados.cartuchos.find((cartucho) => cartucho.codigo === codigo.trim());
     if (item) {
-      setSaidaModelo(item.modelo);
+      setSaidaProdutoCodigo(item.codigo);
+      setErro("");
     } else {
-      setSaidaModelo("");
-      if (codigo.trim()) setErro("Código não cadastrado. Cadastre o cartucho na aba Estoque.");
+      setSaidaProdutoCodigo("");
+      if (codigo.trim()) setErro("Código não cadastrado. Cadastre o produto na aba Estoque.");
     }
   }
 
   function prepararSaida() {
     const item = dados.cartuchos.find((cartucho) => cartucho.codigo === saidaCodigo.trim());
     if (!item) {
-      setErro("Bipe um código de barras válido.");
+      setErro("Bipe ou selecione um produto cadastrado.");
       return;
     }
-    if (item.modelo !== saidaModelo) {
-      setErro("O tipo de toner selecionado não corresponde ao código de barras.");
+    if (item.codigo !== saidaProdutoCodigo) {
+      setErro("O produto selecionado não corresponde ao código de barras.");
       return;
     }
     if (!Number.isInteger(saidaQtd) || saidaQtd < 1) {
@@ -634,10 +1095,10 @@ export default function ControleTi() {
       documento: "",
       assinatura: "",
       recibo: {
-        titulo: "COMPROVANTE DE ENTREGA DE CARTUCHO",
+        titulo: "COMPROVANTE DE ENTREGA DE MATERIAL",
         data,
         linhas: [
-          `Modelo: ${item.modelo} (${item.codigo})`,
+          `Produto: ${descreverProduto(item.tipo, item.cor, item.modelo)} (${item.codigo})`,
           `Quantidade: ${saidaQtd}`,
           `Local: ${saidaLocalTipo}`,
           `Escola/Setor: ${saidaDestino.trim()}`,
@@ -649,7 +1110,7 @@ export default function ControleTi() {
     };
     setAcaoPendente({ tipo: "CARTUCHO", dados: pendente });
     abrirAssinatura(
-      `Retirada de ${saidaQtd}x ${item.modelo} (${item.codigo}) | Destino: ${saidaLocalTipo} - ${saidaDestino.trim()}`,
+      `Retirada de ${saidaQtd}x ${descreverProduto(item.tipo, item.cor, item.modelo)} (${item.codigo}) | Destino: ${saidaLocalTipo} - ${saidaDestino.trim()}`,
     );
   }
 
@@ -675,7 +1136,7 @@ export default function ControleTi() {
       finalizadoEm: null,
     };
     let registro = pc;
-    if (supabase) {
+    if (!demoMode && !modoLocal && supabase) {
       try {
         registro = await salvarPcEscola(supabase, pc);
       } catch (saveError) {
@@ -712,7 +1173,7 @@ export default function ControleTi() {
       finalizadoEm: null,
     };
     let registro = pc;
-    if (supabase) {
+    if (!demoMode && !modoLocal && supabase) {
       try {
         registro = await salvarPcSede(supabase, pc);
       } catch (saveError) {
@@ -838,7 +1299,7 @@ export default function ControleTi() {
           assinatura,
           recibo,
         };
-        if (supabase) {
+        if (!demoMode && supabase) {
           await salvarSaida(supabase, registro);
           const atualizados = await carregarDados(supabase);
           setDados(atualizados);
@@ -854,7 +1315,7 @@ export default function ControleTi() {
           }));
         }
         setSaidaCodigo("");
-        setSaidaModelo("");
+        setSaidaProdutoCodigo("");
         setSaidaDestino("");
         setSaidaQtd(1);
         setReciboImpressao(recibo);
@@ -876,7 +1337,7 @@ export default function ControleTi() {
           documento: documento.trim(),
           assinatura,
         };
-        const atualizado: PcEscola = supabase
+        const atualizado: PcEscola = !demoMode && !modoLocal && supabase
           ? await devolverPcEscola(supabase, pc, recibo)
           : {
               ...pc,
@@ -912,7 +1373,7 @@ export default function ControleTi() {
           documento: documento.trim(),
           assinatura,
         };
-        const atualizado: PcSede = supabase
+        const atualizado: PcSede = !demoMode && !modoLocal && supabase
           ? await devolverPcSede(supabase, pc, recibo)
           : {
               ...pc,
@@ -950,6 +1411,25 @@ export default function ControleTi() {
     return () => window.clearTimeout(timeout);
   }, [reciboImpressao]);
 
+  useEffect(() => {
+    if (!alvoImpressao) return;
+    document.body.dataset.printTarget = alvoImpressao;
+    const timeout = window.setTimeout(() => {
+      try {
+        window.print();
+      } finally {
+        setAlvoImpressao(null);
+        if (alvoImpressao === "fechamento-mensal") {
+          setRelatorioMensalImpressao(null);
+        }
+      }
+    }, 150);
+    return () => {
+      window.clearTimeout(timeout);
+      delete document.body.dataset.printTarget;
+    };
+  }, [alvoImpressao]);
+
   const tabs: { id: TabId; label: string; icon: React.ReactNode }[] = [
     { id: "cartuchos", label: "Estoque", icon: <Archive size={18} /> },
     { id: "saidas", label: "Saída", icon: <ArrowDownToLine size={18} /> },
@@ -959,20 +1439,60 @@ export default function ControleTi() {
       ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={18} /> }]
       : []),
   ];
-  const tonerModelsDisponiveis = Array.from(
-    new Set([...tonerModelsPadrao, ...modelosToner, ...dados.cartuchos.map((item) => item.modelo)]),
+  const tonerModelsDisponiveis = Array.from(new Set([
+    ...tonerModelsPadrao,
+    ...modelosToner,
+    ...dados.cartuchos
+      .filter((item) => item.tipo === "Toner")
+      .map((item) => item.modelo),
+  ]));
+  const modelosDisponiveis = Array.from(
+    new Set(dados.cartuchos.map((item) => item.modelo)),
   );
+  const produtosPorCodigo = new Map(
+    dados.cartuchos.map((item) => [item.codigo, item]),
+  );
+  const descreverProdutoHistorico = (codigo: string, modelo: string) => {
+    const produto = produtosPorCodigo.get(codigo);
+    return descreverProduto(
+      produto?.tipo ?? "Toner",
+      produto?.cor ?? null,
+      modelo,
+    );
+  };
   const cartuchosFiltrados = filtroModelo
     ? dados.cartuchos.filter((item) => item.modelo === filtroModelo)
     : dados.cartuchos;
+  const cartuchoAjusteSelecionado = dados.cartuchos.find(
+    (item) => item.codigo === ajusteCodigo,
+  );
+  const ajusteQtdValida =
+    Number.isInteger(ajusteQtd) &&
+    ajusteQtd > 0 &&
+    Boolean(cartuchoAjusteSelecionado) &&
+    ajusteQtd <= (cartuchoAjusteSelecionado?.estoque ?? 0);
 
-  if (!modoLocal && !autenticacaoPronta) {
-    return <GatePage title="Verificando sessão"><p>Aguarde um momento...</p></GatePage>;
+  const abasDisponiveis = tabs;
+  const cartuchoCadEncontrado = dados.cartuchos.find(
+    (item) => item.codigo === cadCodigo.trim(),
+  );
+  const avisoFechamentoMensal = obterAvisoFechamentoMensal(dataAtual);
+
+  if (!demoMode && !modoLocal && !autenticacaoPronta) {
+    return <GatePage title="Verificando sessão" temaEscuro={temaEscuro} onAlternarTema={alternarTema}><p>Aguarde um momento...</p></GatePage>;
   }
 
-  if ((!modoLocal && !usuario) || (podeVisualizarLoginLocal && loginPreviewLocal)) {
+  if (
+    !demoMode &&
+    ((!modoLocal && !usuario) || (podeVisualizarLoginLocal && loginPreviewLocal))
+  ) {
     return (
       <main className="login-page">
+        <ThemeToggle
+          temaEscuro={temaEscuro}
+          onAlternarTema={alternarTema}
+          className="theme-toggle-gate"
+        />
         <section className="login-card" aria-label="Acesso ao Controle do Setor de TI">
           <div className="login-brand-panel">
             <div className="login-crest-shell">
@@ -1140,18 +1660,22 @@ export default function ControleTi() {
     );
   }
 
-  if (modoLocal && dadosDoUsuario !== "local") {
-    return <GatePage title="Carregando o sistema"><p>Aguarde enquanto preparamos os dados locais...</p></GatePage>;
+  if (!demoMode && modoLocal && dadosDoUsuario !== "local") {
+    return <GatePage title="Carregando o sistema" temaEscuro={temaEscuro} onAlternarTema={alternarTema}><p>Aguarde enquanto preparamos os dados locais...</p></GatePage>;
   }
 
-  if (!modoLocal && (
+  if (!demoMode && !modoLocal && (
     !usuario ||
     !perfilUsuario ||
     perfilUsuario.userId !== usuario.id ||
     dadosDoUsuario !== usuario.id
   )) {
     return (
-      <GatePage title={erroCarregamentoBanco ? "Falha ao carregar o banco" : "Conectando ao Supabase"}>
+      <GatePage
+        title={erroCarregamentoBanco ? "Falha ao carregar o banco" : "Conectando ao Supabase"}
+        temaEscuro={temaEscuro}
+        onAlternarTema={alternarTema}
+      >
         {erroCarregamentoBanco ? (
           <>
             <p>{erroCarregamentoBanco}</p>
@@ -1181,7 +1705,10 @@ export default function ControleTi() {
           </div>
         </div>
         <div className="session-actions">
-          {modoLocal ? (
+          <ThemeToggle temaEscuro={temaEscuro} onAlternarTema={alternarTema} />
+          {demoMode ? (
+            <span className="local-mode-tag">Demonstração local — sem gravação</span>
+          ) : modoLocal ? (
             <>
               {podeVisualizarLoginLocal && (
                 <button
@@ -1208,7 +1735,7 @@ export default function ControleTi() {
       </header>
 
       <nav className="tabs" aria-label="Seções do sistema">
-        {tabs.map((item) => (
+        {abasDisponiveis.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -1232,6 +1759,15 @@ export default function ControleTi() {
       )}
 
       <main className="main-content">
+        {demoMode && (
+          <div className="demo-notice" role="status">
+            <div>
+              <strong>Modo de demonstração — nada é gravado.</strong>
+              <p>As abas de estoque, saídas e computadores funcionam para teste. Escaneie esta etiqueta para localizar um produto; alterações ficam só nesta sessão e são descartadas ao recarregar.</p>
+            </div>
+            <BarcodeLabel code={demoBarcode} />
+          </div>
+        )}
         {modoLocal && (
           <div className="local-mode-banner" role="status">
             <strong>Modo local de demonstração</strong>
@@ -1245,8 +1781,8 @@ export default function ControleTi() {
               <h2>Encontramos dados salvos neste navegador</h2>
               <p>Importe os registros antigos para o banco compartilhado. A importação só será aceita se o banco estiver vazio, e não apagará a cópia local.</p>
               <p className="migration-count">
-                {candidatoMigracao.cartuchos.length} cartuchos · {candidatoMigracao.entradasCartucho.length} entradas ·{" "}
-                {candidatoMigracao.saidas.length} saídas ·{" "}
+                {candidatoMigracao.cartuchos.length} produtos · {candidatoMigracao.entradasCartucho.length} entradas ·{" "}
+                {candidatoMigracao.ajustes.length} ajustes · {candidatoMigracao.saidas.length} saídas ·{" "}
                 {candidatoMigracao.pcEscolas.length + candidatoMigracao.pcSede.length} computadores
               </p>
             </div>
@@ -1259,34 +1795,305 @@ export default function ControleTi() {
           </div>
         )}
         {avisoMigracao && <div className="migration-warning" role="status">{avisoMigracao}</div>}
+        {perfilUsuario?.papel === "admin" && !demoMode && !modoLocal && (
+          <>
+            {(erroFechamentos || avisoFechamentoMensal || mesesMovimentados === null || (mesesMovimentados?.length ?? 0) > 0) && (
+              <section className="monthly-retention-panel" aria-live="polite">
+                {erroFechamentos && (
+                  <div className="monthly-retention-error" role="alert">
+                    <span>{erroFechamentos}</span>
+                    <button
+                      className="button secondary compact"
+                      type="button"
+                      onClick={() => setTentativaFechamentos((tentativa) => tentativa + 1)}
+                    >
+                      Tentar novamente
+                    </button>
+                  </div>
+                )}
+                {avisoFechamentoMensal && (
+                  <div className="monthly-retention-reminder" role="status">
+                    <strong>Fechamento mensal se aproxima</strong>
+                    <p>
+                      O relatório de {formatarMesToner(avisoFechamentoMensal.mes)} ficará disponível em{" "}
+                      {formatarDataSaoPaulo(avisoFechamentoMensal.dataFechamento)}, às 9h.
+                      Este aviso aparece {avisoFechamentoMensal.diasAntecedencia} dias antes. A exclusão
+                      só ocorre depois que um administrador arquivar o relatório e confirmar.
+                    </p>
+                  </div>
+                )}
+                {mesesMovimentados === null && (
+                  <p className="monthly-retention-loading">Verificando relatórios mensais pendentes...</p>
+                )}
+                {mesesMovimentados?.map((relatorio) => (
+                  <article className="monthly-retention-report" key={relatorio.mes}>
+                    <div className="monthly-retention-heading">
+                      <div>
+                        <span className="eyebrow">Relatório pendente</span>
+                        <h2>{formatarMesToner(relatorio.mes)}</h2>
+                      </div>
+                      <p>
+                        {relatorio.entradas} entradas · {relatorio.saidas} saídas ·{" "}
+                        {relatorio.ajustes} correções
+                      </p>
+                    </div>
+                    <p>
+                      Escolha <strong>Imprimir / salvar PDF</strong> para abrir a janela de impressão.
+                      Depois, confirme somente quando já tiver arquivado a cópia em papel ou PDF.
+                    </p>
+                    <div className="monthly-retention-actions">
+                      <button
+                        className="button secondary compact"
+                        type="button"
+                        disabled={carregandoRelatorioMes === relatorio.mes || fechandoMes !== ""}
+                        onClick={() => void imprimirRelatorioMensal(relatorio.mes)}
+                      >
+                        <Printer size={16} />
+                        {carregandoRelatorioMes === relatorio.mes
+                          ? "Preparando relatório..."
+                          : "Imprimir / salvar PDF"}
+                      </button>
+                      <label className="monthly-retention-confirmation" htmlFor={`confirmar-relatorio-${relatorio.mes}`}>
+                        <input
+                          id={`confirmar-relatorio-${relatorio.mes}`}
+                          type="checkbox"
+                          checked={mesArquivoConfirmado === relatorio.mes}
+                          disabled={fechandoMes !== ""}
+                          onChange={(event) =>
+                            setMesArquivoConfirmado(event.target.checked ? relatorio.mes : "")
+                          }
+                        />
+                        Já arquivei este relatório em papel ou PDF.
+                      </label>
+                      <button
+                        className="button danger compact"
+                        type="button"
+                        disabled={mesArquivoConfirmado !== relatorio.mes || fechandoMes !== ""}
+                        onClick={() => void confirmarExclusaoMovimentacoes(relatorio.mes)}
+                      >
+                        {fechandoMes === relatorio.mes
+                          ? "Excluindo movimentações..."
+                          : "Confirmar e excluir mês"}
+                      </button>
+                    </div>
+                    <small>
+                      Sem a confirmação, os registros permanecem no banco. O fechamento não altera o saldo atual dos produtos.
+                    </small>
+                  </article>
+                ))}
+              </section>
+            )}
+            {relatorioMensalImpressao && (
+              <section className="monthly-report-print-area">
+                <header className="monthly-report-print-header">
+                  <strong>PREFEITURA MUNICIPAL DE SÃO PEDRO DA ALDEIA</strong>
+                  <p>Secretaria Municipal de Educação — Setor de TI</p>
+                  <h1>Relatório mensal de movimentações de suprimentos</h1>
+                  <p>Período: {formatarMesToner(relatorioMensalImpressao.mes)}</p>
+                  <p>Gerado em: {new Date().toLocaleString("pt-BR")}</p>
+                </header>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Data e hora</th>
+                      <th>Movimentação</th>
+                      <th>Código</th>
+                      <th>Produto</th>
+                      <th>Quantidade</th>
+                      <th>Detalhes</th>
+                      <th>Responsável</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {relatorioMensalImpressao.movimentos.map((movimento) => (
+                      <tr key={`${movimento.tipo}:${movimento.id}`}>
+                        <td>{formatarDataMovimento(movimento.data)}</td>
+                        <td>{movimento.tipo}</td>
+                        <td>{movimento.codigo}</td>
+                        <td>{movimento.modelo}</td>
+                        <td>{movimento.tipo === "Entrada" ? "+" : "−"}{movimento.quantidade} un.</td>
+                        <td>{movimento.detalhes || "-"}</td>
+                        <td>{movimento.responsavel}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="monthly-report-print-total">
+                  Total de movimentações: {relatorioMensalImpressao.movimentos.length}
+                </p>
+              </section>
+            )}
+          </>
+        )}
         {aba === "cartuchos" && (
           <section className="panel">
             <div className="card">
               <div className="card-heading">
                 <div>
                   <span className="eyebrow">Entradas</span>
-                  <h2>Cadastrar modelo ou registrar entrada</h2>
+                  <h2>Cadastrar produto ou registrar entrada</h2>
                 </div>
                 <PackageCheck size={24} />
               </div>
               <div className="form-grid">
                 <div className="field">
-                  <label htmlFor="cadCodigo">Código de barras</label>
-                  <input id="cadCodigo" value={cadCodigo} onChange={(e) => setCadCodigo(e.target.value)} placeholder="Passe o leitor aqui" autoFocus />
+                  <label htmlFor="cadCodigo">Código de barras / código interno</label>
+                  <input
+                    id="cadCodigo"
+                    ref={cadCodigoRef}
+                    value={cadCodigo}
+                    onChange={(event) => buscarCartuchoCadastro(event.target.value)}
+                    onFocus={(event) => event.currentTarget.select()}
+                    placeholder="Bipe o produto ou digite o código"
+                    autoComplete="off"
+                    autoFocus
+                    disabled={Boolean(entradaPendente)}
+                  />
+                  {cadCodigoInterno && <small className="field-hint">Código interno Code 39 — ainda não salvo.</small>}
                 </div>
                 <div className="field">
-                  <label htmlFor="cadModelo">Tipo de toner</label>
-                  <select id="cadModelo" value={cadModelo} onChange={(e) => setCadModelo(e.target.value)}>
-                    <option value="">Selecione o tipo de toner</option>
-                    {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                  <label htmlFor="cadTipo">Tipo de produto</label>
+                  <select
+                    id="cadTipo"
+                    value={cadTipo}
+                    onChange={(event) => {
+                      setCadTipo(event.target.value as TipoSuprimento);
+                      setCadCor("");
+                      setCadModelo("");
+                      setCadOutroModelo("");
+                      setCadImpressora("");
+                    }}
+                    disabled={Boolean(entradaPendente || cartuchoCadEncontrado)}
+                  >
+                    {tiposSuprimento.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
                   </select>
                 </div>
+                {cadTipo === "Toner" ? (
+                  <>
+                    <div className="field">
+                      <label htmlFor="cadModelo">Modelo do toner</label>
+                      <select
+                        id="cadModelo"
+                        value={cadModelo}
+                        onChange={(event) => setCadModelo(event.target.value)}
+                        disabled={Boolean(entradaPendente || cartuchoCadEncontrado)}
+                      >
+                        <option value="">Selecione o modelo</option>
+                        {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                        <option value="__outro__">Outro modelo</option>
+                      </select>
+                      {cadModelo === "__outro__" && (
+                        <input
+                          id="cadOutroModelo"
+                          value={cadOutroModelo}
+                          onChange={(event) => setCadOutroModelo(event.target.value)}
+                          placeholder="Digite o modelo do toner"
+                          disabled={Boolean(entradaPendente || cartuchoCadEncontrado)}
+                        />
+                      )}
+                    </div>
+                    <div className="field">
+                      <label htmlFor="cadCor">Cor do toner</label>
+                      <select
+                        id="cadCor"
+                        value={cadCor}
+                        onChange={(event) => setCadCor(event.target.value as CorToner | "")}
+                        disabled={Boolean(
+                          entradaPendente || (cartuchoCadEncontrado && cartuchoCadEncontrado.cor),
+                        )}
+                      >
+                        <option value="">Não informada</option>
+                        {coresToner.map((cor) => <option key={cor} value={cor}>{cor}</option>)}
+                      </select>
+                    </div>
+                    <div className="field">
+                      <label htmlFor="cadImpressora">Impressoras compatíveis</label>
+                      <input
+                        id="cadImpressora"
+                        value={cadImpressora}
+                        onChange={(event) => setCadImpressora(event.target.value)}
+                        placeholder="Ex.: HP LaserJet P1102w"
+                        disabled={Boolean(entradaPendente || cartuchoCadEncontrado)}
+                      />
+                    </div>
+                  </>
+                ) : (
+                  <div className="field">
+                    <label htmlFor="cadOutroModelo">Nome / modelo da peça</label>
+                    <input
+                      id="cadOutroModelo"
+                      value={cadOutroModelo}
+                      onChange={(event) => setCadOutroModelo(event.target.value)}
+                      placeholder="Ex.: Cilindro para Kyocera P2040"
+                      disabled={Boolean(entradaPendente || cartuchoCadEncontrado)}
+                      required
+                    />
+                  </div>
+                )}
                 <div className="field field-small">
                   <label htmlFor="cadQtd">Quantidade</label>
-                  <input id="cadQtd" type="number" min={1} value={cadQtd} onChange={(e) => setCadQtd(Number(e.target.value))} />
+                  <input id="cadQtd" type="number" min={1} value={cadQtd} onChange={(e) => setCadQtd(Number(e.target.value))} disabled={Boolean(entradaPendente)} />
+                </div>
+                <div className="field">
+                  <label htmlFor="nomeEntregador">Nome do entregador</label>
+                  <input
+                    id="nomeEntregador"
+                    value={nomeEntregador}
+                    onChange={(event) => setNomeEntregador(event.target.value)}
+                    placeholder="Quem entregou os materiais"
+                    disabled={Boolean(entradaPendente)}
+                    required
+                  />
                 </div>
               </div>
-              <button className="button primary" type="button" onClick={salvarEntradaCartucho}>Salvar entrada</button>
+              {cartuchoCadEncontrado ? (
+                <p className="field-hint" role="status">
+                  Produto localizado: <strong>{descreverProduto(cartuchoCadEncontrado.tipo, cartuchoCadEncontrado.cor, cartuchoCadEncontrado.modelo)}</strong> · saldo atual: {cartuchoCadEncontrado.estoque} un.
+                </p>
+              ) : cadCodigo.trim() && !cadCodigoInterno && !entradaPendente ? (
+                <p className="field-hint" role="status">
+                  Código ainda não cadastrado. Informe o tipo e o nome/modelo do produto; toners também exigem a cor. Após confirmar, novas leituras preencherão esses dados.
+                </p>
+              ) : null}
+              <div className="draft-actions">
+                <button className="button primary" type="button" onClick={prepararEntradaCartucho} disabled={Boolean(entradaPendente)}>
+                  Preparar cadastro / entrada
+                </button>
+              </div>
+              {entradaPendente && (
+                <div className="pending-entry">
+                  <div>
+                    <span className="eyebrow">Prévia — ainda não salva</span>
+                    <h3>{entradaPendente.novo ? "Novo produto" : "Produto já cadastrado"}</h3>
+                    <p><strong>Código:</strong> {entradaPendente.codigo}</p>
+                    <p><strong>Produto:</strong> {descreverProduto(entradaPendente.tipo, entradaPendente.cor, entradaPendente.modelo)}</p>
+                    {entradaPendente.impressora && <p><strong>Impressoras compatíveis:</strong> {entradaPendente.impressora}</p>}
+                    <p><strong>Entrada inicial:</strong> {entradaPendente.quantidade} un.</p>
+                    <p><strong>Entregador:</strong> {entradaPendente.nomeEntregador}</p>
+                  </div>
+                  {entradaPendente.codigoInterno && (
+                    <>
+                      <BarcodeLabel code={entradaPendente.codigo} />
+                      <div className="barcode-print-area">
+                        <BarcodeLabel code={entradaPendente.codigo} />
+                      </div>
+                      <button className="button secondary" type="button" onClick={imprimirEtiqueta}>
+                        Imprimir etiqueta Code 39
+                      </button>
+                    </>
+                  )}
+                  <div className="draft-actions">
+                    <button className="button secondary" type="button" onClick={() => setEntradaPendente(null)} disabled={salvandoEntrada}>
+                      Cancelar prévia
+                    </button>
+                    <button className="button success" type="button" onClick={confirmarEntradaCartucho} disabled={salvandoEntrada}>
+                      {salvandoEntrada
+                        ? (demoMode ? "Aplicando teste..." : "Salvando...")
+                        : (demoMode ? "Confirmar na sessão (não salva)" : "Confirmar e salvar no estoque")}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="card">
@@ -1296,46 +2103,191 @@ export default function ControleTi() {
                   <h2>Saldo atual no setor de TI</h2>
                 </div>
                 <div className="field inventory-filter">
-                  <label htmlFor="filtroModelo">Filtrar por toner</label>
+                  <label htmlFor="filtroModelo">Filtrar por produto</label>
                   <select id="filtroModelo" value={filtroModelo} onChange={(e) => setFiltroModelo(e.target.value)}>
-                    <option value="">Todos os modelos</option>
-                    {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                    <option value="">Todos os produtos</option>
+                    {modelosDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
                   </select>
                 </div>
               </div>
               <TableWrap>
                 <table>
-                  <thead><tr><th>Código</th><th>Modelo</th><th>Saldo</th><th>Última entrada</th></tr></thead>
+                  <thead><tr><th>Código</th><th>Tipo</th><th>Cor</th><th>Produto / modelo</th><th>Saldo</th><th>Última entrada</th></tr></thead>
                   <tbody>
-                    {cartuchosFiltrados.length === 0 ? <EmptyRow colSpan={4} text={dados.cartuchos.length === 0 ? "Nenhum cartucho cadastrado." : "Nenhum cartucho encontrado para este toner."} /> : cartuchosFiltrados.map((item) => (
+                    {cartuchosFiltrados.length === 0 ? <EmptyRow colSpan={6} text={dados.cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado."} /> : cartuchosFiltrados.map((item) => (
                       <tr key={item.codigo}>
-                        <td>{item.codigo}</td><td><strong>{item.modelo}</strong></td>
-                        <td><span className={item.estoque > 0 ? "badge ok" : "badge pending"}>{item.estoque} un.</span></td><td>{item.ultimaEntrada}</td>
+                        <td>{item.codigo}</td><td>{item.tipo}</td><td>{item.cor ?? "—"}</td>
+                        <td><strong>{item.modelo}</strong></td>
+                        <td><span className={item.estoque > 0 ? "badge ok" : "badge pending"}>{item.estoque} un.</span></td>
+                        <td>{item.ultimaEntrada}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </TableWrap>
             </div>
+
             <div className="card">
               <div className="card-heading">
-                <div><span className="eyebrow">Histórico</span><h2>Entradas registradas</h2></div>
+                <div>
+                  <span className="eyebrow">Correção de estoque</span>
+                  <h2>Remover quantidade lançada a mais</h2>
+                </div>
+                <MinusCircle size={24} />
+              </div>
+              <p className="field-hint">
+                Use para corrigir o saldo sem registrar uma entrega. O motivo fica no histórico de ajustes.
+              </p>
+              <form onSubmit={confirmarAjusteEstoque}>
+                <div className="form-grid pc-grid">
+                  <div className="field">
+                    <label htmlFor="ajusteCodigo">Produto</label>
+                    <select
+                      id="ajusteCodigo"
+                      value={ajusteCodigo}
+                      onChange={(event) => setAjusteCodigo(event.target.value)}
+                      required
+                      disabled={salvandoAjuste || dados.cartuchos.length === 0}
+                    >
+                      <option value="">Selecione um produto</option>
+                      {dados.cartuchos.map((item) => (
+                        <option key={item.codigo} value={item.codigo}>
+                          {descreverProduto(item.tipo, item.cor, item.modelo)} ({item.codigo}) — saldo {item.estoque}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="field field-small">
+                    <label htmlFor="ajusteQtd">Quantidade a remover</label>
+                    <input
+                      id="ajusteQtd"
+                      type="number"
+                      min={1}
+                      max={cartuchoAjusteSelecionado?.estoque}
+                      step={1}
+                      value={ajusteQtd}
+                      onChange={(event) => setAjusteQtd(Number(event.target.value))}
+                      required
+                      disabled={salvandoAjuste || !cartuchoAjusteSelecionado}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="ajusteMotivo">Motivo da correção</label>
+                    <input
+                      id="ajusteMotivo"
+                      value={ajusteMotivo}
+                      onChange={(event) => setAjusteMotivo(event.target.value)}
+                      maxLength={300}
+                      placeholder="Ex.: entrada lançada em quantidade incorreta"
+                      required
+                      disabled={salvandoAjuste}
+                    />
+                  </div>
+                </div>
+                {cartuchoAjusteSelecionado && ajusteQtdValida && (
+                  <p className="field-hint" role="status">
+                    Saldo após a correção: {cartuchoAjusteSelecionado.estoque - ajusteQtd} unidades.
+                  </p>
+                )}
+                {cartuchoAjusteSelecionado && ajusteQtd > cartuchoAjusteSelecionado.estoque && (
+                  <p className="field-hint" role="alert">
+                    A quantidade não pode exceder o saldo atual de {cartuchoAjusteSelecionado.estoque} unidades.
+                  </p>
+                )}
+                <div className="draft-actions">
+                  <button
+                    className="button secondary"
+                    type="submit"
+                    disabled={
+                      salvandoAjuste ||
+                      !cartuchoAjusteSelecionado ||
+                      !ajusteQtdValida ||
+                      !ajusteMotivo.trim()
+                    }
+                  >
+                    {salvandoAjuste ? "Registrando correção..." : "Confirmar correção"}
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div className="card movement-history-card" data-movement-print="entradas">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Movimentações</span>
+                  <h2>Histórico de entradas</h2>
+                </div>
+                <button className="button secondary compact movement-print-button" type="button" onClick={() => imprimirHistoricoMovimentacao("entradas")}>
+                  <Printer size={16} /> Imprimir histórico
+                </button>
               </div>
               <TableWrap>
                 <table>
-                  <thead><tr><th>Data</th><th>Código</th><th>Modelo</th><th>Quantidade</th><th>Registrado por</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Produto</th>
+                      <th>Quantidade</th>
+                      <th>Recebido por</th>
+                      <th>Nome do entregador</th>
+                    </tr>
+                  </thead>
                   <tbody>
-                    {dados.entradasCartucho.length === 0
-                      ? <EmptyRow colSpan={5} text="Nenhuma entrada registrada." />
-                      : dados.entradasCartucho.map((entrada) => (
-                        <tr key={entrada.id}>
-                          <td>{entrada.data}</td>
-                          <td>{entrada.codigo}</td>
-                          <td>{entrada.modelo}</td>
-                          <td>{entrada.quantidade}</td>
-                          <td>{entrada.registradoPorNome ?? "Não registrado"}</td>
-                        </tr>
-                      ))}
+                    {dados.entradasCartucho.length === 0 ? (
+                      <EmptyRow colSpan={5} text="Nenhuma entrada registrada." />
+                    ) : dados.entradasCartucho.map((item) => (
+                      <tr key={item.id}>
+                        <td>{formatarDataMovimento(item.data)}</td>
+                        <td><strong>{descreverProdutoHistorico(item.codigo, item.modelo)}</strong></td>
+                        <td>{item.quantidade} un.</td>
+                        <td>{item.registradoPorNome ?? item.registradoPorEmail ?? "Não registrado"}</td>
+                        <td>{item.nomeEntregador ?? "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableWrap>
+            </div>
+
+            <div className="card movement-history-card" data-movement-print="ajustes">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Movimentações</span>
+                  <h2>Histórico de ajustes de estoque</h2>
+                </div>
+                <button className="button secondary compact movement-print-button" type="button" onClick={() => imprimirHistoricoMovimentacao("ajustes")}>
+                  <Printer size={16} /> Imprimir histórico
+                </button>
+              </div>
+              <TableWrap>
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Data</th>
+                      <th>Código</th>
+                      <th>Produto</th>
+                      <th>Quantidade removida</th>
+                      <th>Saldo anterior</th>
+                      <th>Novo saldo</th>
+                      <th>Motivo</th>
+                      <th>Responsável</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dados.ajustes.length === 0 ? (
+                      <EmptyRow colSpan={8} text="Nenhum ajuste registrado." />
+                    ) : dados.ajustes.map((item) => (
+                      <tr key={item.id}>
+                        <td>{formatarDataMovimento(item.data)}</td>
+                        <td>{item.codigo}</td>
+                        <td><strong>{descreverProdutoHistorico(item.codigo, item.modelo)}</strong></td>
+                        <td>{item.quantidade} un.</td>
+                        <td>{item.estoqueAnterior} un.</td>
+                        <td>{item.estoqueNovo} un.</td>
+                        <td>{item.motivo}</td>
+                        <td>{item.responsavel}</td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </TableWrap>
@@ -1352,14 +2304,25 @@ export default function ControleTi() {
               </div>
               <div className="form-grid">
                 <div className="field">
-                  <label htmlFor="saidaCodigo">Código do cartucho</label>
-                  <input id="saidaCodigo" value={saidaCodigo} onChange={(e) => buscarCartucho(e.target.value)} placeholder="Bipe o cartucho" />
+                  <label htmlFor="saidaCodigo">Código do produto</label>
+                  <input id="saidaCodigo" value={saidaCodigo} onChange={(e) => buscarCartucho(e.target.value)} placeholder="Bipe o produto" />
                 </div>
                 <div className="field">
-                  <label htmlFor="saidaModelo">Modelo identificado / tipo de toner</label>
-                  <select id="saidaModelo" value={saidaModelo} onChange={(e) => setSaidaModelo(e.target.value)}>
-                    <option value="">Selecione ou bipe o toner</option>
-                    {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                  <label htmlFor="saidaProdutoCodigo">Produto identificado</label>
+                  <select
+                    id="saidaProdutoCodigo"
+                    value={saidaProdutoCodigo}
+                    onChange={(event) => {
+                      setSaidaProdutoCodigo(event.target.value);
+                      setSaidaCodigo(event.target.value);
+                    }}
+                  >
+                    <option value="">Selecione ou bipe um produto</option>
+                    {dados.cartuchos.map((item) => (
+                      <option key={item.codigo} value={item.codigo}>
+                        {descreverProduto(item.tipo, item.cor, item.modelo)} ({item.codigo}) — saldo {item.estoque}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="field">
@@ -1402,14 +2365,19 @@ export default function ControleTi() {
               <button className="button success" type="button" onClick={prepararSaida}>Registrar saída e coletar assinatura</button>
             </div>
 
-            <div className="card">
-              <div className="card-heading"><div><span className="eyebrow">Histórico</span><h2>Saídas registradas</h2></div></div>
+            <div className="card movement-history-card" data-movement-print="saidas">
+              <div className="card-heading">
+                <div><span className="eyebrow">Histórico</span><h2>Saídas registradas</h2></div>
+                <button className="button secondary compact movement-print-button" type="button" onClick={() => imprimirHistoricoMovimentacao("saidas")}>
+                  <Printer size={16} /> Imprimir histórico
+                </button>
+              </div>
               <TableWrap>
                 <table>
-                  <thead><tr><th>Data/Hora</th><th>Cartucho</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebido por</th><th>Registrado por</th><th>Ação</th></tr></thead>
+                  <thead><tr><th>Data/Hora</th><th>Produto</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebido por</th><th>Registrado por</th><th>Ação</th></tr></thead>
                   <tbody>
-                    {dados.saidas.length === 0 ? <EmptyRow colSpan={9} text="Nenhuma saída registrada." /> : dados.saidas.map((saida, index) => (
-                      <tr key={`${saida.data}-${index}`}><td>{saida.data}</td><td>{saida.modelo}</td><td>{saida.localTipo}</td><td>{saida.destino}</td><td>{saida.impressoraUso}</td><td>{saida.qtd}</td><td>{saida.recebedor}</td><td>{saida.registradoPorNome ?? "Não registrado"}</td><td><button className="icon-button" type="button" onClick={() => reimprimir(saida.recibo)} title="Reimprimir"><Printer size={16} /></button></td></tr>
+                   {dados.saidas.length === 0 ? <EmptyRow colSpan={9} text="Nenhuma saída registrada." /> : dados.saidas.map((saida, index) => (
+                     <tr key={`${saida.data}-${index}`}><td>{saida.data}</td><td>{descreverProdutoHistorico(saida.codigo, saida.modelo)}</td><td>{saida.localTipo}</td><td>{saida.destino}</td><td>{saida.impressoraUso}</td><td>{saida.qtd}</td><td>{saida.recebedor}</td><td>{saida.registradoPorNome ?? "Não registrado"}</td><td><button className="icon-button" type="button" onClick={() => reimprimir(saida.recibo)} title="Reimprimir"><Printer size={16} /></button></td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -1601,13 +2569,178 @@ function TableWrap({ children }: { children: React.ReactNode }) {
   return <div className="table-wrap">{children}</div>;
 }
 
+function formatarDataMovimento(data: string) {
+  return parseDataMovimento(data)?.toLocaleString("pt-BR") ?? data;
+}
+
+function parseDataMovimento(data: string): Date | null {
+  const brasileira = data.match(
+    /^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:,\s*(\d{1,2}):(\d{2})(?::(\d{2}))?)?/,
+  );
+  if (brasileira) {
+    const [, dia, mes, ano, hora = "0", minuto = "0", segundo = "0"] = brasileira;
+    const dataLocal = new Date(
+      Number(ano),
+      Number(mes) - 1,
+      Number(dia),
+      Number(hora),
+      Number(minuto),
+      Number(segundo),
+    );
+    if (
+      dataLocal.getFullYear() !== Number(ano) ||
+      dataLocal.getMonth() !== Number(mes) - 1 ||
+      dataLocal.getDate() !== Number(dia)
+    ) {
+      return null;
+    }
+    return dataLocal;
+  }
+
+  const dataPadrao = new Date(data);
+  return Number.isNaN(dataPadrao.getTime()) ? null : dataPadrao;
+}
+
+function mesMovimento(data: string): string | null {
+  const dataValida = parseDataMovimento(data);
+  if (!dataValida) return null;
+  return `${dataValida.getFullYear()}-${String(dataValida.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function formatarMesToner(mes: string): string {
+  const [ano, numeroMes] = mes.slice(0, 7).split("-").map(Number);
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(ano, numeroMes - 1, 1)));
+}
+
+function descreverProduto(
+  tipo: TipoSuprimento,
+  cor: CorToner | null,
+  modelo: string,
+): string {
+  return `${tipo}${cor ? ` · ${cor}` : ""} — ${modelo}`;
+}
+
+function obterAvisoFechamentoMensal(dataAtual: Date | null) {
+  if (!dataAtual) return null;
+  const agoraSaoPaulo = obterDataHoraSaoPaulo(dataAtual);
+  const dataFechamento = new Date(Date.UTC(
+    agoraSaoPaulo.ano,
+    agoraSaoPaulo.mes,
+    1,
+    9,
+  ));
+  const diaDaSemana = dataFechamento.getUTCDay();
+  const diasAntecedencia = diaDaSemana === 0 || diaDaSemana === 6 ? 5 : 3;
+  const dataAviso = new Date(dataFechamento);
+  dataAviso.setUTCDate(dataAviso.getUTCDate() - diasAntecedencia);
+
+  const hoje = Date.UTC(agoraSaoPaulo.ano, agoraSaoPaulo.mes - 1, agoraSaoPaulo.dia);
+  const primeiroDiaAviso = Date.UTC(
+    dataAviso.getUTCFullYear(),
+    dataAviso.getUTCMonth(),
+    dataAviso.getUTCDate(),
+  );
+  const primeiroDiaFechamento = Date.UTC(
+    dataFechamento.getUTCFullYear(),
+    dataFechamento.getUTCMonth(),
+    dataFechamento.getUTCDate(),
+  );
+  if (hoje < primeiroDiaAviso || hoje >= primeiroDiaFechamento) {
+    return null;
+  }
+
+  return {
+    mes: `${agoraSaoPaulo.ano}-${String(agoraSaoPaulo.mes).padStart(2, "0")}`,
+    dataFechamento,
+    diasAntecedencia,
+  };
+}
+
+function chaveAtualizacaoFechamentos(dataAtual: Date | null): string {
+  if (!dataAtual) return "";
+  const agoraSaoPaulo = obterDataHoraSaoPaulo(dataAtual);
+  const mesAtual = `${agoraSaoPaulo.ano}-${String(agoraSaoPaulo.mes).padStart(2, "0")}`;
+  const antesDaAbertura =
+    agoraSaoPaulo.dia === 1 && agoraSaoPaulo.hora < 9;
+  return `${mesAtual}-${antesDaAbertura ? "aguardando" : "aberto"}`;
+}
+
+function obterDataHoraSaoPaulo(data: Date) {
+  const partes = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(data);
+  const parte = (tipo: Intl.DateTimeFormatPartTypes) =>
+    Number(partes.find((item) => item.type === tipo)?.value);
+
+  return {
+    ano: parte("year"),
+    mes: parte("month"),
+    dia: parte("day"),
+    hora: parte("hour"),
+  };
+}
+
+function formatarDataSaoPaulo(data: Date): string {
+  return data.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+}
+
 function EmptyRow({ colSpan, text }: { colSpan: number; text: string }) {
   return <tr><td className="empty-row" colSpan={colSpan}>{text}</td></tr>;
 }
 
-function GatePage({ children, title }: { children: React.ReactNode; title: string }) {
+function ThemeToggle({
+  temaEscuro,
+  onAlternarTema,
+  className = "",
+}: {
+  temaEscuro: boolean;
+  onAlternarTema: () => void;
+  className?: string;
+}) {
+  const Icon = temaEscuro ? Sun : Moon;
+  const label = temaEscuro ? "Tema claro" : "Tema escuro";
+
+  return (
+    <button
+      className={`button theme-toggle ${className}`}
+      type="button"
+      onClick={onAlternarTema}
+      aria-label={`Ativar ${label.toLowerCase()}`}
+      title={`Ativar ${label.toLowerCase()}`}
+    >
+      <Icon size={16} aria-hidden="true" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function GatePage({
+  children,
+  title,
+  temaEscuro,
+  onAlternarTema,
+}: {
+  children: React.ReactNode;
+  title: string;
+  temaEscuro: boolean;
+  onAlternarTema: () => void;
+}) {
   return (
     <main className="gate-page">
+      <ThemeToggle
+        temaEscuro={temaEscuro}
+        onAlternarTema={onAlternarTema}
+        className="theme-toggle-gate"
+      />
       <section className="gate-card">
         <div className="brand-mark gate-brand">SEMED</div>
         <span className="eyebrow">Setor de Tecnologia da Informação</span>

@@ -1,7 +1,18 @@
 export type TabId = "cartuchos" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
 
+export type TipoSuprimento =
+  | "Toner"
+  | "Cilindro"
+  | "Belt"
+  | "Unidade de fusão"
+  | "Outro";
+
+export type CorToner = "Preto" | "Ciano" | "Magenta" | "Amarelo";
+
 export type Cartucho = {
   codigo: string;
+  tipo: TipoSuprimento;
+  cor: CorToner | null;
   modelo: string;
   impressora: string;
   estoque: number;
@@ -49,7 +60,9 @@ export type EntradaCartucho = RegistroComAutor & {
   data: string;
   codigo: string;
   modelo: string;
+  impressora: string;
   quantidade: number;
+  nomeEntregador: string | null;
 };
 
 export type SaidaCartucho = RegistroComAutor & {
@@ -65,6 +78,47 @@ export type SaidaCartucho = RegistroComAutor & {
   documento: string;
   assinatura: string;
   recibo: Recibo;
+};
+
+export type AjusteCartucho = RegistroComAutor & {
+  id: string;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+  motivo: string;
+  estoqueAnterior: number;
+  estoqueNovo: number;
+  responsavel: string;
+};
+
+export type MesMovimentacoesToner = {
+  mes: string;
+  entradas: number;
+  saidas: number;
+  ajustes: number;
+};
+
+export type RelatorioMovimentacaoToner = {
+  id: string;
+  tipo: string;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+  detalhes: string;
+  responsavel: string;
+};
+
+export type FechamentoMensalToner = {
+  mes: string;
+  entradasExcluidas: number;
+  saidasExcluidas: number;
+  ajustesExcluidos: number;
+  fechadoPor: string;
+  fechadoPorEmail: string | null;
+  fechadoPorNome: string;
+  fechadoEm: string;
 };
 
 export type PcEscola = RegistroComAutor & RegistroFinalizado & {
@@ -90,6 +144,7 @@ export type PcSede = RegistroComAutor & RegistroFinalizado & {
 export type ControleData = {
   cartuchos: Cartucho[];
   entradasCartucho: EntradaCartucho[];
+  ajustes: AjusteCartucho[];
   saidas: SaidaCartucho[];
   pcEscolas: PcEscola[];
   pcSede: PcSede[];
