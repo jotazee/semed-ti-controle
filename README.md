@@ -2,6 +2,8 @@
 
 Aplicação para controlar o estoque e a saída de cartuchos, além do recebimento e da devolução de computadores. Os registros são compartilhados entre usuários autenticados pelo Supabase, com identificação de quem fez cada operação.
 
+Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento mensal, consulte o [Guia do sistema](./docs/GUIA_DO_SISTEMA.md).
+
 ## Configuração do Supabase
 
 1. Crie um projeto Supabase. O plano gratuito pode ter limites de uso e de disponibilidade; confira as condições atuais no painel do serviço.
@@ -70,9 +72,9 @@ O arquivo `.env.local` pode conter `NEXT_PUBLIC_DEMO_MODE=true` para abrir todas
 
 Para voltar ao modo normal, remova `NEXT_PUBLIC_DEMO_MODE=true` de `.env.local` e reinicie o servidor.
 
-## Leitura de códigos de barras de toners
+## Leitura de códigos de barras de suprimentos
 
-Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o toner estiver cadastrado, os dados são localizados; se não estiver, informe modelo e impressoras compatíveis e confira a prévia antes de confirmar a entrada. Para toners sem código do fabricante, **Gerar código interno** cria um identificador `TON-` e uma etiqueta Code 39 para impressão. O cadastro e a movimentação só são gravados após a confirmação.
+Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o produto estiver cadastrado, seus dados e saldo são localizados. Se o código ainda não existir, informe a categoria, o nome/modelo e os dados solicitados; revise a prévia antes de confirmar. Para produtos sem código do fabricante, deixe o campo vazio: o sistema gera automaticamente um código interno `TON-` para toner ou `SUP-` para as demais categorias. A entrada só é gravada após a confirmação.
 
 ## Correção de estoque
 
