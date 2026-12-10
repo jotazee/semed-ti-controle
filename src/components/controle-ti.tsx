@@ -55,12 +55,12 @@ const unidadesEscolaresPadrao = [
   "E. M. AURELINO MARTINS",
   "E. M. BARNABÉ MARIANO",
   "E. M. CARLOTA ROCHA",
-  "E. M. CRECHE DONA CHICA",
-  "E. M. CRECHE NAIR FELIX DE ANDRADE LEITE",
-  "E. M. CRECHE PROFESSORA ISABEL",
-  "E. M. CRECHE PROFESSORA SHEILA ATALLA",
-  "E. M. CRECHE TIA FÁTIMA",
-  "E. M. CRECHE TIA MÁRCIA",
+  "CRECHE M. DONA CHICA",
+  "CRECHE M. NAIR FELIX DE ANDRADE LEITE",
+  "CRECHE M. PROFESSORA ISABEL",
+  "CRECHE M. PROFESSORA SHEILA ATALLA",
+  "CRECHE M. TIA FÁTIMA",
+  "CRECHE M. TIA MÁRCIA",
   "E. M. DULCE JOTTA",
   "E. M. DULCINDA JOTTA",
   "E. M. ELÍZIO HENRIQUE",
@@ -132,7 +132,6 @@ export default function ControleTi() {
   const [saidaModelo, setSaidaModelo] = useState("");
   const [saidaLocalTipo, setSaidaLocalTipo] = useState("Escola Municipal");
   const [saidaDestino, setSaidaDestino] = useState("");
-  const [saidaImpressoraUso, setSaidaImpressoraUso] = useState("");
   const [saidaQtd, setSaidaQtd] = useState(1);
 
   const [escNome, setEscNome] = useState("");
@@ -383,7 +382,6 @@ export default function ControleTi() {
     const item = dados.cartuchos.find((cartucho) => cartucho.codigo === codigo.trim());
     if (item) {
       setSaidaModelo(item.modelo);
-      setSaidaImpressoraUso(item.impressora);
     } else {
       setSaidaModelo("");
       if (codigo.trim()) setErro("Código não cadastrado. Cadastre o cartucho na aba Estoque.");
@@ -408,8 +406,8 @@ export default function ControleTi() {
       setErro("Estoque insuficiente para essa quantidade.");
       return;
     }
-    if (!saidaDestino.trim() || !saidaImpressoraUso.trim()) {
-      setErro("Informe o destino e o modelo da impressora.");
+    if (!saidaDestino.trim()) {
+      setErro("Informe o destino.");
       return;
     }
 
@@ -421,7 +419,7 @@ export default function ControleTi() {
       modelo: item.modelo,
       localTipo: saidaLocalTipo,
       destino: saidaDestino.trim(),
-      impressoraUso: saidaImpressoraUso.trim(),
+      impressoraUso: "",
       qtd: saidaQtd,
       recebedor: "",
       documento: "",
@@ -434,7 +432,6 @@ export default function ControleTi() {
           `Quantidade: ${saidaQtd}`,
           `Local: ${saidaLocalTipo}`,
           `Escola/Setor: ${saidaDestino.trim()}`,
-          `Impressora: ${saidaImpressoraUso.trim()}`,
         ],
         recebedor: "",
         documento: "",
@@ -634,7 +631,6 @@ export default function ControleTi() {
         setSaidaCodigo("");
         setSaidaModelo("");
         setSaidaDestino("");
-        setSaidaImpressoraUso("");
         setSaidaQtd(1);
         setReciboImpressao(recibo);
       }
@@ -931,10 +927,6 @@ export default function ControleTi() {
                   <datalist id="saidaUnidades">
                     {unidades.map((unidade) => <option key={unidade} value={unidade} />)}
                   </datalist>
-                </div>
-                <div className="field">
-                  <label htmlFor="saidaImpressora">Impressora</label>
-                  <input id="saidaImpressora" value={saidaImpressoraUso} onChange={(e) => setSaidaImpressoraUso(e.target.value)} placeholder="Ex.: HP P1102" />
                 </div>
                 <div className="field field-small">
                   <label htmlFor="saidaQtd">Quantidade</label>
