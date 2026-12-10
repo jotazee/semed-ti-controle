@@ -3,12 +3,17 @@ import type {
   AjusteCartucho,
   Cartucho,
   ControleData,
+  CorToner,
   EntradaCartucho,
+  FechamentoMensalToner,
+  MesMovimentacoesToner,
   PcEscola,
   PcSede,
   Recibo,
+  RelatorioMovimentacaoToner,
   SaidaCartucho,
   SolicitacaoAcessoTI,
+  TipoSuprimento,
   UsuarioTI,
 } from "@/types/controle-ti";
 
@@ -29,6 +34,8 @@ type Table<Row, Insert> = {
 
 type CartuchoRow = {
   codigo: string;
+  tipo: TipoSuprimento;
+  cor: CorToner | null;
   modelo: string;
   impressora: string;
   estoque: number;
@@ -48,6 +55,35 @@ type AjusteCartuchoRow = {
   registrado_por: string | null;
   registrado_por_email: string | null;
   registrado_por_nome: string | null;
+};
+
+type MesMovimentacoesTonerRow = {
+  mes: string;
+  entradas: number;
+  saidas: number;
+  ajustes: number;
+};
+
+type RelatorioMovimentacaoTonerRow = {
+  id: string;
+  tipo: string;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+  detalhes: string;
+  responsavel: string;
+};
+
+type FechamentoMensalTonerRow = {
+  mes: string;
+  entradas_excluidas: number;
+  saidas_excluidas: number;
+  ajustes_excluidos: number;
+  fechado_por: string;
+  fechado_por_email: string | null;
+  fechado_por_nome: string;
+  fechado_em: string;
 };
 
 type SaidaRow = {
@@ -109,6 +145,7 @@ type EntradaCartuchoRow = {
   modelo: string;
   impressora: string;
   quantidade: number;
+  nome_entregador: string | null;
   registrado_por: string | null;
   registrado_por_email: string | null;
   registrado_por_nome: string | null;
@@ -180,6 +217,9 @@ type Database = {
           p_impressora: string;
           p_quantidade: number;
           p_ultima_entrada: string;
+          p_nome_entregador: string;
+          p_tipo: TipoSuprimento;
+          p_cor: CorToner | null;
         };
         Returns: CartuchoRow;
       };
@@ -207,6 +247,18 @@ type Database = {
           p_ajustes: Json;
         };
         Returns: undefined;
+      };
+      listar_meses_movimentados_toner: {
+        Args: Record<string, never>;
+        Returns: MesMovimentacoesTonerRow[];
+      };
+      obter_relatorio_movimentacoes_toner_mes: {
+        Args: { p_mes: string };
+        Returns: RelatorioMovimentacaoTonerRow[];
+      };
+      fechar_mes_movimentacoes_toner: {
+        Args: { p_mes: string };
+        Returns: FechamentoMensalTonerRow;
       };
       solicitar_acesso_ti: {
         Args: {
@@ -356,6 +408,65 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
   };
 }
 
+export async function listarMesesMovimentadosToner(
+  client: SupabaseClient,
+): Promise<MesMovimentacoesToner[]> {
+  const { data, error } = await client.rpc("listar_meses_movimentados_toner");
+  if (error) throw error;
+  return data.map((item) => ({
+    mes: item.mes,
+    entradas: item.entradas,
+    saidas: item.saidas,
+    ajustes: item.ajustes,
+  }));
+}
+
+export async function carregarRelatorioMovimentacoesToner(
+  client: SupabaseClient,
+  mes: string,
+): Promise<RelatorioMovimentacaoToner[]> {
+  const pageSize = 1000;
+  const movimentos: RelatorioMovimentacaoToner[] = [];
+
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await client
+      .rpc("obter_relatorio_movimentacoes_toner_mes", { p_mes: mes })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    movimentos.push(...data.map((item) => ({
+      id: item.id,
+      tipo: item.tipo,
+      data: item.data,
+      codigo: item.codigo,
+      modelo: item.modelo,
+      quantidade: item.quantidade,
+      detalhes: item.detalhes,
+      responsavel: item.responsavel,
+    })));
+    if (data.length < pageSize) return movimentos;
+  }
+}
+
+export async function fecharMesMovimentacoesToner(
+  client: SupabaseClient,
+  mes: string,
+): Promise<FechamentoMensalToner> {
+  const { data, error } = await client.rpc("fechar_mes_movimentacoes_toner", {
+    p_mes: mes,
+  });
+  if (error) throw error;
+  return {
+    mes: data.mes,
+    entradasExcluidas: data.entradas_excluidas,
+    saidasExcluidas: data.saidas_excluidas,
+    ajustesExcluidos: data.ajustes_excluidos,
+    fechadoPor: data.fechado_por,
+    fechadoPorEmail: data.fechado_por_email,
+    fechadoPorNome: data.fechado_por_nome,
+    fechadoEm: data.fechado_em,
+  };
+}
+
 export async function carregarUnidadesEscolares(client: SupabaseClient): Promise<string[]> {
   const { data, error } = await client
     .from("unidades_escolares")
@@ -370,13 +481,17 @@ export async function salvarCartucho(
   client: SupabaseClient,
   cartucho: Cartucho,
   quantidade: number,
+  nomeEntregador: string,
 ): Promise<Cartucho> {
   const { data, error } = await client.rpc("registrar_entrada_cartucho", {
     p_codigo: cartucho.codigo,
+    p_tipo: cartucho.tipo,
+    p_cor: cartucho.cor,
     p_modelo: cartucho.modelo,
     p_impressora: cartucho.impressora,
     p_quantidade: quantidade,
     p_ultima_entrada: cartucho.ultimaEntrada,
+    p_nome_entregador: nomeEntregador,
   });
   if (error) throw error;
   return mapCartucho(data);
@@ -497,6 +612,8 @@ export async function importarDadosLegados(
   const { error } = await client.rpc("importar_dados_legados", {
     p_cartuchos: dados.cartuchos.map((item) => ({
       codigo: item.codigo,
+      tipo: item.tipo,
+      cor: item.cor,
       modelo: item.modelo,
       impressora: item.impressora,
       estoque: item.estoque,
@@ -540,6 +657,7 @@ export async function importarDadosLegados(
       modelo: item.modelo,
       impressora: item.impressora,
       quantidade: item.quantidade,
+      nome_entregador: item.nomeEntregador,
     })),
     p_ajustes: dados.ajustes.map((item) => ({
       id: item.id,
@@ -587,13 +705,18 @@ export function lerDadosLocais(): ControleData | null {
   }
 
   return {
-    cartuchos: value.cartuchos as Cartucho[],
+    cartuchos: (value.cartuchos as Cartucho[]).map((item) => ({
+      ...item,
+      tipo: item.tipo ?? "Toner",
+      cor: item.cor ?? null,
+    })),
     entradasCartucho: ((
       Array.isArray(value.entradasCartucho) ? value.entradasCartucho : value.entradas
     ) as (EntradaCartucho & { responsavel?: string })[] | undefined ?? []).map((item) => ({
       ...item,
       id: String(item.id ?? crypto.randomUUID()),
       impressora: item.impressora ?? "",
+      nomeEntregador: item.nomeEntregador ?? null,
       registradoPor: item.registradoPor ?? null,
       registradoPorEmail: item.registradoPorEmail ?? null,
       registradoPorNome: item.registradoPorNome ?? item.responsavel ?? null,
@@ -627,6 +750,8 @@ export function lerDadosLocais(): ControleData | null {
 function mapCartucho(row: CartuchoRow): Cartucho {
   return {
     codigo: row.codigo,
+    tipo: row.tipo ?? "Toner",
+    cor: row.cor ?? null,
     modelo: row.modelo,
     impressora: row.impressora,
     estoque: row.estoque,
@@ -642,6 +767,7 @@ function mapEntradaCartucho(row: EntradaCartuchoRow): EntradaCartucho {
     modelo: row.modelo,
     impressora: row.impressora,
     quantidade: row.quantidade,
+    nomeEntregador: row.nome_entregador ?? null,
     registradoPor: row.registrado_por,
     registradoPorEmail: row.registrado_por_email,
     registradoPorNome: row.registrado_por_nome,

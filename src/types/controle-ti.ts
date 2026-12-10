@@ -1,7 +1,18 @@
 export type TabId = "cartuchos" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
 
+export type TipoSuprimento =
+  | "Toner"
+  | "Cilindro"
+  | "Belt"
+  | "Unidade de fusão"
+  | "Outro";
+
+export type CorToner = "Preto" | "Ciano" | "Magenta" | "Amarelo";
+
 export type Cartucho = {
   codigo: string;
+  tipo: TipoSuprimento;
+  cor: CorToner | null;
   modelo: string;
   impressora: string;
   estoque: number;
@@ -51,6 +62,7 @@ export type EntradaCartucho = RegistroComAutor & {
   modelo: string;
   impressora: string;
   quantidade: number;
+  nomeEntregador: string | null;
 };
 
 export type SaidaCartucho = RegistroComAutor & {
@@ -78,6 +90,35 @@ export type AjusteCartucho = RegistroComAutor & {
   estoqueAnterior: number;
   estoqueNovo: number;
   responsavel: string;
+};
+
+export type MesMovimentacoesToner = {
+  mes: string;
+  entradas: number;
+  saidas: number;
+  ajustes: number;
+};
+
+export type RelatorioMovimentacaoToner = {
+  id: string;
+  tipo: string;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+  detalhes: string;
+  responsavel: string;
+};
+
+export type FechamentoMensalToner = {
+  mes: string;
+  entradasExcluidas: number;
+  saidasExcluidas: number;
+  ajustesExcluidos: number;
+  fechadoPor: string;
+  fechadoPorEmail: string | null;
+  fechadoPorNome: string;
+  fechadoEm: string;
 };
 
 export type PcEscola = RegistroComAutor & RegistroFinalizado & {
