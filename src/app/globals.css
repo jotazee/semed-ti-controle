@@ -4,12 +4,12 @@
   --navy: #073660;
   --blue: #0b4f8a;
   --green: #197a3e;
+  --green-soft: #e8f4ec;
   --background: #eef2f6;
   --surface: #fff;
   --border: #d8e0e8;
   --text: #1d2935;
   --muted: #68778a;
-  --yellow: #ffd000;
 }
 
 * { box-sizing: border-box; }
@@ -19,15 +19,18 @@ button, input, select { font: inherit; }
 .app-shell { min-height: 100vh; }
 
 .topbar {
+  position: relative;
   min-height: 86px;
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 16px;
   padding: 14px 28px;
   color: #fff;
   background: linear-gradient(135deg, var(--blue), #0d619e);
   box-shadow: 0 3px 12px rgba(7, 54, 96, 0.16);
 }
+.topbar-brand { display: flex; align-items: center; gap: 16px; }
 .brand-mark {
   width: 58px;
   height: 58px;
@@ -41,9 +44,10 @@ button, input, select { font: inherit; }
   font-weight: 800;
   letter-spacing: 0.5px;
 }
+.brand-crest { display: block; width: 48px; height: 48px; max-width: 100%; max-height: 100%; object-fit: contain; }
 .topbar h1 { margin: 0; font-size: 18px; }
 .topbar p { margin: 5px 0 0; font-size: 13px; opacity: 0.86; }
-.session-actions { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 13px; }
+.session-actions { position: absolute; right: 28px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
 .logout-button { min-height: 34px; margin: 0; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); }
 
 .tabs {
@@ -69,7 +73,7 @@ button, input, select { font: inherit; }
   cursor: pointer;
 }
 .tab:hover { background: rgba(255, 255, 255, 0.06); }
-.tab.active { color: #fff; border-bottom-color: var(--yellow); background: rgba(255, 255, 255, 0.08); }
+.tab.active { color: #fff; border-bottom-color: var(--green); background: rgba(255, 255, 255, 0.08); }
 
 .main-content { max-width: 1180px; margin: 22px auto 40px; padding: 0 18px; }
 .panel { display: grid; gap: 18px; }
@@ -89,7 +93,8 @@ button, input, select { font: inherit; }
   background: var(--surface);
   box-shadow: 0 4px 18px rgba(27, 49, 72, 0.05);
 }
-.card-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; color: var(--blue); }
+.card-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--green-soft); color: var(--blue); }
+.card-heading > svg { color: var(--green); }
 .card-heading h2, .modal h2 { margin: 3px 0 0; color: var(--navy); font-size: 18px; }
 .inventory-filter { width: min(230px, 100%); margin-bottom: 0; }
 .eyebrow { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
@@ -213,12 +218,16 @@ th { background: #edf3f8; color: var(--navy); font-size: 12px; }
 .login-note { margin: 18px 0 0; color: var(--muted) !important; font-size: 12px !important; }
 
 @media (max-width: 900px) {
+  .topbar { flex-direction: column; gap: 10px; }
+  .topbar-brand { max-width: 100%; justify-content: center; text-align: center; }
+  .session-actions { position: static; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pc-grid .field:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 620px) {
   .topbar { min-height: 76px; padding: 12px 14px; }
+  .topbar-brand { gap: 10px; }
   .brand-mark { width: 48px; height: 48px; flex-basis: 48px; }
   .topbar h1 { font-size: 14px; }
   .topbar p { font-size: 11px; }

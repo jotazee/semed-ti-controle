@@ -34,6 +34,7 @@ import {
 import type {
   Cartucho,
   ControleData,
+  EntradaCartucho,
   PcEscola,
   PcSede,
   Recibo,
@@ -43,6 +44,7 @@ import type {
 
 const emptyData: ControleData = {
   cartuchos: [],
+  entradasCartucho: [],
   saidas: [],
   pcEscolas: [],
   pcSede: [],
@@ -125,12 +127,11 @@ export default function ControleTi() {
   const [cadCodigo, setCadCodigo] = useState("");
   const [cadModelo, setCadModelo] = useState("");
   const [filtroModelo, setFiltroModelo] = useState("");
-  const [cadImpressora, setCadImpressora] = useState("");
   const [cadQtd, setCadQtd] = useState(1);
 
   const [saidaCodigo, setSaidaCodigo] = useState("");
   const [saidaModelo, setSaidaModelo] = useState("");
-  const [saidaLocalTipo, setSaidaLocalTipo] = useState("Escola Municipal");
+  const [saidaLocalTipo, setSaidaLocalTipo] = useState("Unidade Escolar");
   const [saidaDestino, setSaidaDestino] = useState("");
   const [saidaQtd, setSaidaQtd] = useState(1);
 
@@ -222,12 +223,14 @@ export default function ControleTi() {
         }
         const bancoVazio =
           remoto.cartuchos.length === 0 &&
+          remoto.entradasCartucho.length === 0 &&
           remoto.saidas.length === 0 &&
           remoto.pcEscolas.length === 0 &&
           remoto.pcSede.length === 0;
         const localTemRegistros = Boolean(
           local &&
           (local.cartuchos.length ||
+            local.entradasCartucho.length ||
             local.saidas.length ||
             local.pcEscolas.length ||
             local.pcSede.length),
@@ -334,45 +337,55 @@ export default function ControleTi() {
   async function salvarEntradaCartucho() {
     const codigo = cadCodigo.trim();
     const modelo = cadModelo.trim();
-    const impressora = cadImpressora.trim();
     if (!codigo || !modelo || !Number.isInteger(cadQtd) || cadQtd < 1) {
       setErro("Preencha código de barras, modelo e quantidade.");
       return;
     }
 
     const existente = dados.cartuchos.find((item) => item.codigo === codigo);
-    let entrada: Cartucho | null;
+    const data = agora();
     if (supabase) {
-      entrada = await salvarCartucho(supabase, {
-        codigo,
-        modelo,
-        impressora: impressora || existente?.impressora || "",
-        estoque: 0,
-        ultimaEntrada: agora(),
-      }, cadQtd).catch((saveError: unknown) => {
+      try {
+        await salvarCartucho(supabase, {
+          codigo,
+          modelo,
+          impressora: existente?.impressora || "",
+          estoque: 0,
+          ultimaEntrada: data,
+        }, cadQtd);
+        setDados(await carregarDados(supabase));
+      } catch (saveError) {
         setErro(mensagemErro(saveError, "Não foi possível salvar a entrada."));
-        return null;
-      });
+        return;
+      }
     } else {
-      entrada = {
+      const entrada: Cartucho = {
         codigo,
         modelo,
-        impressora: impressora || existente?.impressora || "",
+        impressora: existente?.impressora || "",
         estoque: (existente?.estoque ?? 0) + cadQtd,
-        ultimaEntrada: agora(),
+        ultimaEntrada: data,
       };
+      const movimento: EntradaCartucho = {
+        id: crypto.randomUUID(),
+        data,
+        codigo,
+        modelo,
+        quantidade: cadQtd,
+        registradoPor: null,
+        registradoPorEmail: null,
+      };
+      setDados((atual) => ({
+        ...atual,
+        cartuchos: [
+          ...atual.cartuchos.filter((item) => item.codigo !== entrada.codigo),
+          entrada,
+        ].sort((a, b) => a.codigo.localeCompare(b.codigo)),
+        entradasCartucho: [movimento, ...atual.entradasCartucho],
+      }));
     }
-    if (!entrada) return;
-    setDados((atual) => ({
-      ...atual,
-      cartuchos: [
-        ...atual.cartuchos.filter((item) => item.codigo !== entrada.codigo),
-        entrada,
-      ].sort((a, b) => a.codigo.localeCompare(b.codigo)),
-    }));
     setCadCodigo("");
     setCadModelo("");
-    setCadImpressora("");
     setCadQtd(1);
     setMensagem("Entrada de cartucho registrada.");
   }
@@ -420,6 +433,8 @@ export default function ControleTi() {
       localTipo: saidaLocalTipo,
       destino: saidaDestino.trim(),
       impressoraUso: "",
+      registradoPor: usuario?.id ?? null,
+      registradoPorEmail: usuario?.email ?? null,
       qtd: saidaQtd,
       recebedor: "",
       documento: "",
@@ -450,23 +465,29 @@ export default function ControleTi() {
       return;
     }
     const pc: PcEscola = {
-          id: crypto.randomUUID(),
-          dataEntrada: agora(),
-          escola: escNome.trim(),
-          patrimonio: escPatrimonio.trim() || "S/N",
-          defeito: escDefeito.trim(),
-          status: "Em Reparo",
-          comprovante: null,
-        };
+      id: crypto.randomUUID(),
+      dataEntrada: agora(),
+      escola: escNome.trim(),
+      patrimonio: escPatrimonio.trim() || "S/N",
+      defeito: escDefeito.trim(),
+      status: "Em Reparo",
+      comprovante: null,
+      registradoPor: usuario?.id ?? null,
+      registradoPorEmail: usuario?.email ?? null,
+      finalizadoPor: null,
+      finalizadoPorEmail: null,
+      finalizadoEm: null,
+    };
+    let registro = pc;
     if (supabase) {
       try {
-        await salvarPcEscola(supabase, pc);
+        registro = await salvarPcEscola(supabase, pc);
       } catch (saveError) {
         setErro(mensagemErro(saveError, "Não foi possível registrar o computador."));
         return;
       }
     }
-    setDados((atual) => ({ ...atual, pcEscolas: [pc, ...atual.pcEscolas] }));
+    setDados((atual) => ({ ...atual, pcEscolas: [registro, ...atual.pcEscolas] }));
     setEscNome("");
     setEscPatrimonio("");
     setEscDefeito("");
@@ -479,23 +500,29 @@ export default function ControleTi() {
       return;
     }
     const pc: PcSede = {
-          id: crypto.randomUUID(),
-          dataEntrada: agora(),
-          setor: sedeSetor.trim(),
-          patrimonio: sedePatrimonio.trim() || "S/N",
-          defeito: sedeDefeito.trim(),
-          status: "Em Manutenção",
-          comprovante: null,
-        };
+      id: crypto.randomUUID(),
+      dataEntrada: agora(),
+      setor: sedeSetor.trim(),
+      patrimonio: sedePatrimonio.trim() || "S/N",
+      defeito: sedeDefeito.trim(),
+      status: "Em Manutenção",
+      comprovante: null,
+      registradoPor: usuario?.id ?? null,
+      registradoPorEmail: usuario?.email ?? null,
+      finalizadoPor: null,
+      finalizadoPorEmail: null,
+      finalizadoEm: null,
+    };
+    let registro = pc;
     if (supabase) {
       try {
-        await salvarPcSede(supabase, pc);
+        registro = await salvarPcSede(supabase, pc);
       } catch (saveError) {
         setErro(mensagemErro(saveError, "Não foi possível registrar o chamado."));
         return;
       }
     }
-    setDados((atual) => ({ ...atual, pcSede: [pc, ...atual.pcSede] }));
+    setDados((atual) => ({ ...atual, pcSede: [registro, ...atual.pcSede] }));
     setSedeSetor("");
     setSedePatrimonio("");
     setSedeDefeito("");
@@ -651,13 +678,20 @@ export default function ControleTi() {
           documento: documento.trim(),
           assinatura,
         };
-        if (supabase) await devolverPcEscola(supabase, pc, recibo);
+        const atualizado: PcEscola = supabase
+          ? await devolverPcEscola(supabase, pc, recibo)
+          : {
+              ...pc,
+              status: `Entregue em ${data}`,
+              comprovante: recibo,
+              finalizadoPor: usuario?.id ?? null,
+              finalizadoPorEmail: usuario?.email ?? null,
+              finalizadoEm: data,
+            };
         setDados((atual) => ({
           ...atual,
           pcEscolas: atual.pcEscolas.map((item) =>
-            item.id === pc.id
-              ? { ...item, status: `Entregue em ${data}`, comprovante: recibo }
-              : item,
+            item.id === pc.id ? atualizado : item,
           ),
         }));
         setReciboImpressao(recibo);
@@ -679,13 +713,20 @@ export default function ControleTi() {
           documento: documento.trim(),
           assinatura,
         };
-        if (supabase) await devolverPcSede(supabase, pc, recibo);
+        const atualizado: PcSede = supabase
+          ? await devolverPcSede(supabase, pc, recibo)
+          : {
+              ...pc,
+              status: `Devolvido em ${data}`,
+              comprovante: recibo,
+              finalizadoPor: usuario?.id ?? null,
+              finalizadoPorEmail: usuario?.email ?? null,
+              finalizadoEm: data,
+            };
         setDados((atual) => ({
           ...atual,
           pcSede: atual.pcSede.map((item) =>
-            item.id === pc.id
-              ? { ...item, status: `Devolvido em ${data}`, comprovante: recibo }
-              : item,
+            item.id === pc.id ? atualizado : item,
           ),
         }));
         setReciboImpressao(recibo);
@@ -728,7 +769,7 @@ export default function ControleTi() {
 
   if (!modoLocal && !usuario) {
     return (
-      <GatePage title="Acesso ao Controle de TI">
+      <GatePage title="Acesso restrito ao Setor de TI">
         <form className="login-form" onSubmit={entrar}>
           <div className="field">
             <label htmlFor="loginEmail">E-mail</label>
@@ -741,7 +782,7 @@ export default function ControleTi() {
           {erro && <p className="login-error" role="alert">{erro}</p>}
           <button className="button primary" type="submit" disabled={entrando}>{entrando ? "Entrando..." : "Entrar"}</button>
         </form>
-        <p className="login-note">As contas da equipe devem ser criadas pelo administrador do projeto Supabase.</p>
+        <p className="login-note">Apenas contas criadas pelo administrador do projeto Supabase podem acessar.</p>
       </GatePage>
     );
   }
@@ -766,10 +807,20 @@ export default function ControleTi() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand-mark">SEMED</div>
-        <div>
-          <h1>Prefeitura Municipal de São Pedro da Aldeia</h1>
-          <p>Secretaria Municipal de Educação — Controle do Setor de TI</p>
+        <div className="topbar-brand">
+          <div className="brand-mark">
+            <Image
+              src="/brasao-sao-pedro-da-aldeia.png"
+              alt="Brasão de São Pedro da Aldeia"
+              width={58}
+              height={58}
+              className="brand-crest"
+            />
+          </div>
+          <div>
+            <h1>Prefeitura Municipal de São Pedro da Aldeia</h1>
+            <p>Secretaria Municipal de Educação — Controle do Setor de TI</p>
+          </div>
         </div>
         <div className="session-actions">
           {modoLocal ? (
@@ -818,7 +869,8 @@ export default function ControleTi() {
               <h2>Encontramos dados salvos neste navegador</h2>
               <p>Importe os registros antigos para o banco compartilhado. A importação só será aceita se o banco estiver vazio, e não apagará a cópia local.</p>
               <p className="migration-count">
-                {candidatoMigracao.cartuchos.length} cartuchos · {candidatoMigracao.saidas.length} saídas ·{" "}
+                {candidatoMigracao.cartuchos.length} cartuchos · {candidatoMigracao.entradasCartucho.length} entradas ·{" "}
+                {candidatoMigracao.saidas.length} saídas ·{" "}
                 {candidatoMigracao.pcEscolas.length + candidatoMigracao.pcSede.length} computadores
               </p>
             </div>
@@ -853,10 +905,6 @@ export default function ControleTi() {
                     {tonerModels.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
                   </select>
                 </div>
-                <div className="field">
-                  <label htmlFor="cadImpressora">Impressoras compatíveis</label>
-                  <input id="cadImpressora" value={cadImpressora} onChange={(e) => setCadImpressora(e.target.value)} placeholder="Ex.: HP LaserJet P1102w" />
-                </div>
                 <div className="field field-small">
                   <label htmlFor="cadQtd">Quantidade</label>
                   <input id="cadQtd" type="number" min={1} value={cadQtd} onChange={(e) => setCadQtd(Number(e.target.value))} />
@@ -881,14 +929,37 @@ export default function ControleTi() {
               </div>
               <TableWrap>
                 <table>
-                  <thead><tr><th>Código</th><th>Modelo</th><th>Impressora compatível</th><th>Saldo</th><th>Última entrada</th></tr></thead>
+                  <thead><tr><th>Código</th><th>Modelo</th><th>Saldo</th><th>Última entrada</th></tr></thead>
                   <tbody>
-                    {cartuchosFiltrados.length === 0 ? <EmptyRow colSpan={5} text={dados.cartuchos.length === 0 ? "Nenhum cartucho cadastrado." : "Nenhum cartucho encontrado para este toner."} /> : cartuchosFiltrados.map((item) => (
+                    {cartuchosFiltrados.length === 0 ? <EmptyRow colSpan={4} text={dados.cartuchos.length === 0 ? "Nenhum cartucho cadastrado." : "Nenhum cartucho encontrado para este toner."} /> : cartuchosFiltrados.map((item) => (
                       <tr key={item.codigo}>
-                        <td>{item.codigo}</td><td><strong>{item.modelo}</strong></td><td>{item.impressora || "-"}</td>
+                        <td>{item.codigo}</td><td><strong>{item.modelo}</strong></td>
                         <td><span className={item.estoque > 0 ? "badge ok" : "badge pending"}>{item.estoque} un.</span></td><td>{item.ultimaEntrada}</td>
                       </tr>
                     ))}
+                  </tbody>
+                </table>
+              </TableWrap>
+            </div>
+            <div className="card">
+              <div className="card-heading">
+                <div><span className="eyebrow">Histórico</span><h2>Entradas registradas</h2></div>
+              </div>
+              <TableWrap>
+                <table>
+                  <thead><tr><th>Data</th><th>Código</th><th>Modelo</th><th>Quantidade</th><th>Registrado por</th></tr></thead>
+                  <tbody>
+                    {dados.entradasCartucho.length === 0
+                      ? <EmptyRow colSpan={5} text="Nenhuma entrada registrada." />
+                      : dados.entradasCartucho.map((entrada) => (
+                        <tr key={entrada.id}>
+                          <td>{entrada.data}</td>
+                          <td>{entrada.codigo}</td>
+                          <td>{entrada.modelo}</td>
+                          <td>{entrada.quantidade}</td>
+                          <td>{entrada.registradoPorEmail ?? "Não registrado"}</td>
+                        </tr>
+                      ))}
                   </tbody>
                 </table>
               </TableWrap>
@@ -917,16 +988,35 @@ export default function ControleTi() {
                 </div>
                 <div className="field">
                   <label htmlFor="saidaLocal">Destino</label>
-                  <select id="saidaLocal" value={saidaLocalTipo} onChange={(e) => setSaidaLocalTipo(e.target.value)}>
-                    <option>Escola Municipal</option><option>Sede da SEMED</option>
+                  <select
+                    id="saidaLocal"
+                    value={saidaLocalTipo}
+                    onChange={(event) => {
+                      if (event.target.value !== saidaLocalTipo) setSaidaDestino("");
+                      setSaidaLocalTipo(event.target.value);
+                    }}
+                  >
+                    <option>Unidade Escolar</option><option>Sede da SEMED</option>
                   </select>
                 </div>
                 <div className="field">
-                  <label htmlFor="saidaDestino">Escola ou setor</label>
-                  <input id="saidaDestino" list="saidaUnidades" value={saidaDestino} onChange={(e) => setSaidaDestino(e.target.value)} placeholder="Digite para filtrar uma unidade..." />
-                  <datalist id="saidaUnidades">
-                    {unidades.map((unidade) => <option key={unidade} value={unidade} />)}
-                  </datalist>
+                  <label htmlFor="saidaDestino">{saidaLocalTipo === "Unidade Escolar" ? "Unidade Escolar" : "Setor da SEMED"}</label>
+                  <input
+                    id="saidaDestino"
+                    list={saidaLocalTipo === "Unidade Escolar" ? "saidaUnidades" : undefined}
+                    value={saidaDestino}
+                    onChange={(event) => setSaidaDestino(event.target.value)}
+                    placeholder={
+                      saidaLocalTipo === "Unidade Escolar"
+                        ? "Digite para filtrar uma unidade escolar..."
+                        : "Digite o setor da SEMED..."
+                    }
+                  />
+                  {saidaLocalTipo === "Unidade Escolar" && (
+                    <datalist id="saidaUnidades">
+                      {unidades.map((unidade) => <option key={unidade} value={unidade} />)}
+                    </datalist>
+                  )}
                 </div>
                 <div className="field field-small">
                   <label htmlFor="saidaQtd">Quantidade</label>
@@ -940,10 +1030,10 @@ export default function ControleTi() {
               <div className="card-heading"><div><span className="eyebrow">Histórico</span><h2>Saídas registradas</h2></div></div>
               <TableWrap>
                 <table>
-                  <thead><tr><th>Data/Hora</th><th>Cartucho</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebedor</th><th>Ação</th></tr></thead>
+                  <thead><tr><th>Data/Hora</th><th>Cartucho</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebedor</th><th>Registrado por</th><th>Ação</th></tr></thead>
                   <tbody>
-                    {dados.saidas.length === 0 ? <EmptyRow colSpan={8} text="Nenhuma saída registrada." /> : dados.saidas.map((saida, index) => (
-                      <tr key={`${saida.data}-${index}`}><td>{saida.data}</td><td>{saida.modelo}</td><td>{saida.localTipo}</td><td>{saida.destino}</td><td>{saida.impressoraUso}</td><td>{saida.qtd}</td><td>{saida.recebedor}</td><td><button className="icon-button" type="button" onClick={() => reimprimir(saida.recibo)} title="Reimprimir"><Printer size={16} /></button></td></tr>
+                    {dados.saidas.length === 0 ? <EmptyRow colSpan={9} text="Nenhuma saída registrada." /> : dados.saidas.map((saida, index) => (
+                      <tr key={`${saida.data}-${index}`}><td>{saida.data}</td><td>{saida.modelo}</td><td>{saida.localTipo}</td><td>{saida.destino}</td><td>{saida.impressoraUso}</td><td>{saida.qtd}</td><td>{saida.recebedor}</td><td>{saida.registradoPorEmail ?? "Não registrado"}</td><td><button className="icon-button" type="button" onClick={() => reimprimir(saida.recibo)} title="Reimprimir"><Printer size={16} /></button></td></tr>
                     ))}
                   </tbody>
                 </table>
@@ -1083,12 +1173,12 @@ function PcTable(props: PcTableProps) {
         <div className="card-heading"><div><span className="eyebrow">Histórico</span><h2>{isEscola ? "Computadores das escolas" : "Computadores locados da sede"}</h2></div></div>
         <TableWrap>
           <table>
-            <thead><tr><th>Entrada</th><th>{isEscola ? "Escola" : "Setor"}</th><th>{isEscola ? "Patrimônio" : "Identificação"}</th><th>Defeito</th><th>Status</th><th>Ação</th></tr></thead>
+            <thead><tr><th>Entrada</th><th>{isEscola ? "Escola" : "Setor"}</th><th>{isEscola ? "Patrimônio" : "Identificação"}</th><th>Defeito</th><th>Status</th><th>Registrado por</th><th>Finalizado por</th><th>Ação</th></tr></thead>
             <tbody>
-              {props.dados.length === 0 ? <EmptyRow colSpan={6} text={isEscola ? "Nenhum computador de escola registrado." : "Nenhum computador locado registrado."} /> : props.dados.map((pc) => {
+              {props.dados.length === 0 ? <EmptyRow colSpan={8} text={isEscola ? "Nenhum computador de escola registrado." : "Nenhum computador locado registrado."} /> : props.dados.map((pc) => {
                 const nome = "escola" in pc ? pc.escola : pc.setor;
                 return (
-                  <tr key={pc.id}><td>{pc.dataEntrada}</td><td><strong>{nome}</strong></td><td>{pc.patrimonio}</td><td>{pc.defeito}</td><td><span className={pc.comprovante ? "badge ok" : "badge pending"}>{pc.status}</span></td>
+                  <tr key={pc.id}><td>{pc.dataEntrada}</td><td><strong>{nome}</strong></td><td>{pc.patrimonio}</td><td>{pc.defeito}</td><td><span className={pc.comprovante ? "badge ok" : "badge pending"}>{pc.status}</span></td><td>{pc.registradoPorEmail ?? "Não registrado"}</td><td>{pc.comprovante ? pc.finalizadoPorEmail ?? "Não registrado" : "—"}</td>
                     <td>{pc.comprovante ? <button className="icon-button" type="button" onClick={() => props.reimprimir(pc.comprovante!)} title="Reimprimir"><Printer size={16} /></button> : <button className="button compact success" type="button" onClick={() => props.devolver(pc)}>{isEscola ? "Entregar" : "Devolver"}</button>}</td>
                   </tr>
                 );

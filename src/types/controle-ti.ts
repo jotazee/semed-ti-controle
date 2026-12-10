@@ -17,7 +17,26 @@ export type Recibo = {
   assinatura: string;
 };
 
-export type SaidaCartucho = {
+export type RegistroComAutor = {
+  registradoPor: string | null;
+  registradoPorEmail: string | null;
+};
+
+export type RegistroFinalizado = {
+  finalizadoPor: string | null;
+  finalizadoPorEmail: string | null;
+  finalizadoEm: string | null;
+};
+
+export type EntradaCartucho = RegistroComAutor & {
+  id: string;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+};
+
+export type SaidaCartucho = RegistroComAutor & {
   id: string;
   data: string;
   codigo: string;
@@ -32,7 +51,7 @@ export type SaidaCartucho = {
   recibo: Recibo;
 };
 
-export type PcEscola = {
+export type PcEscola = RegistroComAutor & RegistroFinalizado & {
   id: string;
   dataEntrada: string;
   escola: string;
@@ -42,7 +61,7 @@ export type PcEscola = {
   comprovante: Recibo | null;
 };
 
-export type PcSede = {
+export type PcSede = RegistroComAutor & RegistroFinalizado & {
   id: string;
   dataEntrada: string;
   setor: string;
@@ -54,6 +73,7 @@ export type PcSede = {
 
 export type ControleData = {
   cartuchos: Cartucho[];
+  entradasCartucho: EntradaCartucho[];
   saidas: SaidaCartucho[];
   pcEscolas: PcEscola[];
   pcSede: PcSede[];

@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import type {
   Cartucho,
   ControleData,
+  EntradaCartucho,
   PcEscola,
   PcSede,
   Recibo,
@@ -44,6 +45,8 @@ type SaidaRow = {
   documento: string;
   assinatura: string;
   recibo: Json;
+  registrado_por: string | null;
+  registrado_por_email: string | null;
 };
 
 type PcEscolaRow = {
@@ -54,6 +57,11 @@ type PcEscolaRow = {
   defeito: string;
   status: string;
   comprovante: Json | null;
+  registrado_por: string | null;
+  registrado_por_email: string | null;
+  finalizado_por: string | null;
+  finalizado_por_email: string | null;
+  finalizado_em: string | null;
 };
 
 type PcSedeRow = {
@@ -64,19 +72,45 @@ type PcSedeRow = {
   defeito: string;
   status: string;
   comprovante: Json | null;
+  registrado_por: string | null;
+  registrado_por_email: string | null;
+  finalizado_por: string | null;
+  finalizado_por_email: string | null;
+  finalizado_em: string | null;
+};
+
+type EntradaCartuchoRow = {
+  id: number;
+  data: string;
+  codigo: string;
+  modelo: string;
+  quantidade: number;
+  registrado_por: string | null;
+  registrado_por_email: string | null;
 };
 
 type UnidadeEscolarRow = {
   nome: string;
 };
 
+type SaidaInsert = Omit<SaidaRow, "registrado_por" | "registrado_por_email">;
+type PcEscolaInsert = Omit<
+  PcEscolaRow,
+  "registrado_por" | "registrado_por_email" | "finalizado_por" | "finalizado_por_email" | "finalizado_em"
+>;
+type PcSedeInsert = Omit<
+  PcSedeRow,
+  "registrado_por" | "registrado_por_email" | "finalizado_por" | "finalizado_por_email" | "finalizado_em"
+>;
+
 type Database = {
   public: {
     Tables: {
       cartuchos: Table<CartuchoRow, CartuchoRow>;
-      saidas: Table<SaidaRow, SaidaRow>;
-      pcs_escolas: Table<PcEscolaRow, PcEscolaRow>;
-      pcs_sede: Table<PcSedeRow, PcSedeRow>;
+      entradas_cartucho: Table<EntradaCartuchoRow, EntradaCartuchoRow>;
+      saidas: Table<SaidaRow, SaidaInsert>;
+      pcs_escolas: Table<PcEscolaRow, PcEscolaInsert>;
+      pcs_sede: Table<PcSedeRow, PcSedeInsert>;
       unidades_escolares: Table<UnidadeEscolarRow, UnidadeEscolarRow>;
     };
     Views: Record<string, never>;
@@ -101,6 +135,7 @@ type Database = {
           p_saidas: Json;
           p_pc_escolas: Json;
           p_pc_sede: Json;
+          p_entradas_cartucho: Json;
         };
         Returns: undefined;
       };
@@ -123,20 +158,23 @@ export const supabase: SupabaseClient | null =
     : null;
 
 export async function carregarDados(client: SupabaseClient): Promise<ControleData> {
-  const [cartuchosResult, saidasResult, escolasResult, sedeResult] = await Promise.all([
+  const [cartuchosResult, entradasResult, saidasResult, escolasResult, sedeResult] = await Promise.all([
     client.from("cartuchos").select("*").order("codigo"),
+    client.from("entradas_cartucho").select("*").order("id", { ascending: false }),
     client.from("saidas").select("*").order("data", { ascending: false }),
     client.from("pcs_escolas").select("*").order("data_entrada", { ascending: false }),
     client.from("pcs_sede").select("*").order("data_entrada", { ascending: false }),
   ]);
 
   if (cartuchosResult.error) throw cartuchosResult.error;
+  if (entradasResult.error) throw entradasResult.error;
   if (saidasResult.error) throw saidasResult.error;
   if (escolasResult.error) throw escolasResult.error;
   if (sedeResult.error) throw sedeResult.error;
 
   return {
     cartuchos: cartuchosResult.data.map(mapCartucho),
+    entradasCartucho: entradasResult.data.map(mapEntradaCartucho),
     saidas: saidasResult.data.map(mapSaida),
     pcEscolas: escolasResult.data.map(mapPcEscola),
     pcSede: sedeResult.data.map(mapPcSede),
@@ -169,30 +207,40 @@ export async function salvarCartucho(
   return mapCartucho(data);
 }
 
-export async function salvarPcEscola(client: SupabaseClient, pc: PcEscola) {
-  const { error } = await client.from("pcs_escolas").insert({
-    id: pc.id,
-    data_entrada: pc.dataEntrada,
-    escola: pc.escola,
-    patrimonio: pc.patrimonio,
-    defeito: pc.defeito,
-    status: pc.status,
-    comprovante: pc.comprovante as Json | null,
-  });
+export async function salvarPcEscola(client: SupabaseClient, pc: PcEscola): Promise<PcEscola> {
+  const { data, error } = await client
+    .from("pcs_escolas")
+    .insert({
+      id: pc.id,
+      data_entrada: pc.dataEntrada,
+      escola: pc.escola,
+      patrimonio: pc.patrimonio,
+      defeito: pc.defeito,
+      status: pc.status,
+      comprovante: pc.comprovante as Json | null,
+    })
+    .select("*")
+    .single();
   if (error) throw error;
+  return mapPcEscola(data);
 }
 
-export async function salvarPcSede(client: SupabaseClient, pc: PcSede) {
-  const { error } = await client.from("pcs_sede").insert({
-    id: pc.id,
-    data_entrada: pc.dataEntrada,
-    setor: pc.setor,
-    patrimonio: pc.patrimonio,
-    defeito: pc.defeito,
-    status: pc.status,
-    comprovante: pc.comprovante as Json | null,
-  });
+export async function salvarPcSede(client: SupabaseClient, pc: PcSede): Promise<PcSede> {
+  const { data, error } = await client
+    .from("pcs_sede")
+    .insert({
+      id: pc.id,
+      data_entrada: pc.dataEntrada,
+      setor: pc.setor,
+      patrimonio: pc.patrimonio,
+      defeito: pc.defeito,
+      status: pc.status,
+      comprovante: pc.comprovante as Json | null,
+    })
+    .select("*")
+    .single();
   if (error) throw error;
+  return mapPcSede(data);
 }
 
 export async function salvarSaida(client: SupabaseClient, saida: SaidaCartucho) {
@@ -222,32 +270,34 @@ export async function devolverPcEscola(
   client: SupabaseClient,
   pc: PcEscola,
   recibo: Recibo,
-) {
+): Promise<PcEscola> {
   const { data, error } = await client
     .from("pcs_escolas")
     .update({ status: `Entregue em ${recibo.data}`, comprovante: recibo as Json })
     .eq("id", pc.id)
     .is("comprovante", null)
-    .select("id")
+    .select("*")
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Este computador já foi devolvido por outro usuário.");
+  return mapPcEscola(data);
 }
 
 export async function devolverPcSede(
   client: SupabaseClient,
   pc: PcSede,
   recibo: Recibo,
-) {
+): Promise<PcSede> {
   const { data, error } = await client
     .from("pcs_sede")
     .update({ status: `Devolvido em ${recibo.data}`, comprovante: recibo as Json })
     .eq("id", pc.id)
     .is("comprovante", null)
-    .select("id")
+    .select("*")
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Este computador já foi devolvido por outro usuário.");
+  return mapPcSede(data);
 }
 
 export async function importarDadosLegados(
@@ -294,6 +344,12 @@ export async function importarDadosLegados(
       status: item.status,
       comprovante: item.comprovante,
     })),
+    p_entradas_cartucho: dados.entradasCartucho.map((item) => ({
+      data: item.data,
+      codigo: item.codigo,
+      modelo: item.modelo,
+      quantidade: item.quantidade,
+    })),
   });
   if (error) throw error;
 }
@@ -322,6 +378,12 @@ export function lerDadosLocais(): ControleData | null {
 
   return {
     cartuchos: value.cartuchos as Cartucho[],
+    entradasCartucho: Array.isArray(value.entradasCartucho)
+      ? (value.entradasCartucho as EntradaCartucho[]).map((item) => ({
+          ...item,
+          id: String(item.id),
+        }))
+      : [],
     saidas: (value.saidas as Omit<SaidaCartucho, "id">[]).map((item) => ({
       ...item,
       id: "id" in item && typeof item.id === "string" ? item.id : crypto.randomUUID(),
@@ -334,6 +396,18 @@ export function lerDadosLocais(): ControleData | null {
       ...item,
       id: String(item.id),
     })),
+  };
+}
+
+function mapEntradaCartucho(row: EntradaCartuchoRow): EntradaCartucho {
+  return {
+    id: String(row.id),
+    data: row.data,
+    codigo: row.codigo,
+    modelo: row.modelo,
+    quantidade: row.quantidade,
+    registradoPor: row.registrado_por,
+    registradoPorEmail: row.registrado_por_email,
   };
 }
 
@@ -361,6 +435,8 @@ function mapSaida(row: SaidaRow): SaidaCartucho {
     documento: row.documento,
     assinatura: row.assinatura,
     recibo: row.recibo as Recibo,
+    registradoPor: row.registrado_por,
+    registradoPorEmail: row.registrado_por_email,
   };
 }
 
@@ -373,6 +449,11 @@ function mapPcEscola(row: PcEscolaRow): PcEscola {
     defeito: row.defeito,
     status: row.status,
     comprovante: row.comprovante as Recibo | null,
+    registradoPor: row.registrado_por,
+    registradoPorEmail: row.registrado_por_email,
+    finalizadoPor: row.finalizado_por,
+    finalizadoPorEmail: row.finalizado_por_email,
+    finalizadoEm: row.finalizado_em,
   };
 }
 
@@ -385,5 +466,10 @@ function mapPcSede(row: PcSedeRow): PcSede {
     defeito: row.defeito,
     status: row.status,
     comprovante: row.comprovante as Recibo | null,
+    registradoPor: row.registrado_por,
+    registradoPorEmail: row.registrado_por_email,
+    finalizadoPor: row.finalizado_por,
+    finalizadoPorEmail: row.finalizado_por_email,
+    finalizadoEm: row.finalizado_em,
   };
 }
