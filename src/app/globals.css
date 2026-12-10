@@ -23,14 +23,16 @@ button, input, select { font: inherit; }
   min-height: 86px;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
   gap: 16px;
   padding: 14px 28px;
   color: #fff;
   background: linear-gradient(135deg, var(--blue), #0d619e);
   box-shadow: 0 3px 12px rgba(7, 54, 96, 0.16);
 }
-.topbar-brand { display: flex; align-items: center; gap: 16px; }
+.topbar-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.topbar-brand > div:last-child { min-width: 0; }
 .brand-mark {
   width: 58px;
   height: 58px;
@@ -47,7 +49,8 @@ button, input, select { font: inherit; }
 .brand-crest { display: block; width: 48px; height: 48px; max-width: 100%; max-height: 100%; object-fit: contain; }
 .topbar h1 { margin: 0; font-size: 18px; }
 .topbar p { margin: 5px 0 0; font-size: 13px; opacity: 0.86; }
-.session-actions { position: absolute; right: 28px; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+.session-actions { position: static; display: flex; flex: 0 1 auto; align-items: center; gap: 12px; min-width: 0; font-size: 13px; }
+.session-user { max-width: 28rem; text-align: right; line-height: 1.35; overflow-wrap: anywhere; }
 .logout-button { min-height: 34px; margin: 0; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); }
 
 .tabs {
@@ -90,6 +93,10 @@ button, input, select { font: inherit; }
 .admin-error { margin: 0 0 14px; color: #a32d2d; font-size: 13px; }
 .admin-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .admin-actions code { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.toner-model-form { display: flex; align-items: flex-end; gap: 12px; }
+.toner-model-form .field { flex: 1; }
+.toner-model-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; padding: 0; list-style: none; }
+.toner-model-list li { border: 1px solid var(--border); border-radius: 999px; padding: 6px 10px; background: #f5f8fb; color: var(--navy); font-size: 13px; }
 .card {
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -372,8 +379,9 @@ th { background: #edf3f8; color: var(--navy); font-size: 12px; }
   .brand-mark { width: 48px; height: 48px; flex-basis: 48px; }
   .topbar h1 { font-size: 14px; }
   .topbar p { font-size: 11px; }
-  .session-actions { gap: 7px; font-size: 11px; }
-  .session-actions > span { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .session-actions { width: 100%; flex-wrap: wrap; justify-content: center; gap: 7px; font-size: 11px; }
+  .session-user { flex-basis: 100%; max-width: 100%; text-align: center; }
+  .toner-model-form { align-items: stretch; flex-direction: column; }
   .logout-button { padding: 7px; font-size: 0; }
   .migration-card { align-items: stretch; flex-direction: column; gap: 6px; }
   .migration-actions { flex-direction: row; }

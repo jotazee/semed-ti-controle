@@ -116,6 +116,10 @@ type UnidadeEscolarRow = {
   nome: string;
 };
 
+type ModeloTonerRow = {
+  nome: string;
+};
+
 type SaidaInsert = Omit<SaidaRow, "registrado_por" | "registrado_por_email" | "registrado_por_nome">;
 type PcEscolaInsert = Omit<
   PcEscolaRow,
@@ -148,6 +152,7 @@ type Database = {
       pcs_sede: Table<PcSedeRow, PcSedeInsert>;
       unidades_escolares: Table<UnidadeEscolarRow, UnidadeEscolarRow>;
       usuarios_ti: Table<UsuarioTiRow, UsuarioTiRow>;
+      modelos_toner: Table<ModeloTonerRow, ModeloTonerRow>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -321,6 +326,30 @@ export async function carregarUnidadesEscolares(client: SupabaseClient): Promise
 
   if (error) throw error;
   return data.map((unidade) => unidade.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+export async function carregarModelosToner(client: SupabaseClient): Promise<string[]> {
+  const { data, error } = await client
+    .from("modelos_toner")
+    .select("nome")
+    .order("nome", { ascending: true });
+
+  if (error) throw error;
+  return data.map((modelo) => modelo.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+}
+
+export async function salvarModeloToner(
+  client: SupabaseClient,
+  nome: string,
+): Promise<string> {
+  const { data, error } = await client
+    .from("modelos_toner")
+    .insert({ nome })
+    .select("nome")
+    .single();
+
+  if (error) throw error;
+  return data.nome;
 }
 
 export async function salvarCartucho(

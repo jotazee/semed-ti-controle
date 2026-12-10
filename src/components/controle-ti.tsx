@@ -21,6 +21,7 @@ import type { FormEvent } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   carregarDados,
+  carregarModelosToner,
   carregarPerfilTI,
   carregarUnidadesEscolares,
   devolverPcEscola,
@@ -28,6 +29,7 @@ import {
   importarDadosLegados,
   lerDadosLocais,
   salvarCartucho,
+  salvarModeloToner,
   salvarPcEscola,
   salvarPcSede,
   salvarSaida,
@@ -60,7 +62,7 @@ const emptyData: ControleData = {
   pcSede: [],
 };
 const migrationDismissedKey = "semed_spa_ti_migration_dismissed";
-const tonerModels = ["HP4103", "HP42540", "HP52645", "KYOCERA", "OKI4172", "PANTUM", "RICOH"];
+const tonerModelsPadrao = ["HP4103", "HP42540", "HP52645", "KYOCERA", "OKI4172", "PANTUM", "RICOH"];
 const unidadesEscolaresPadrao = [
   "E. M. ANTÔNIO RODRIGUES",
   "E. M. ANTÔNIO VAZ",
@@ -121,6 +123,7 @@ export default function ControleTi() {
     process.env.NODE_ENV === "development" && modoLocal;
   const [aba, setAba] = useState<TabId>("cartuchos");
   const [dados, setDados] = useState<ControleData>(emptyData);
+  const [modelosToner, setModelosToner] = useState<string[]>(tonerModelsPadrao);
   const [unidades, setUnidades] = useState<string[]>(unidadesEscolaresPadrao);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
@@ -134,6 +137,9 @@ export default function ControleTi() {
   const [carregandoSolicitacoesAdmin, setCarregandoSolicitacoesAdmin] = useState(false);
   const [erroSolicitacoesAdmin, setErroSolicitacoesAdmin] = useState("");
   const [solicitacaoEmProcesso, setSolicitacaoEmProcesso] = useState<number | null>(null);
+  const [novoModeloToner, setNovoModeloToner] = useState("");
+  const [salvandoModeloToner, setSalvandoModeloToner] = useState(false);
+  const [erroModelosToner, setErroModelosToner] = useState("");
   const [loginPreviewLocal, setLoginPreviewLocal] = useState(false);
   const [matricula, setMatricula] = useState("");
   const [senha, setSenha] = useState("");
@@ -253,7 +259,10 @@ export default function ControleTi() {
           return;
         }
         setPerfilUsuario(perfil);
-        const remoto = await carregarDados(client);
+        const [remoto, modelosRemotos] = await Promise.all([
+          carregarDados(client),
+          carregarModelosToner(client),
+        ]);
         if (!ativo) return;
         let local: ControleData | null = null;
         try {
@@ -278,6 +287,7 @@ export default function ControleTi() {
         const migracaoIgnorada = localStorage.getItem(migrationDismissedKey) === activeUser.id;
 
         setDados(remoto);
+        setModelosToner(modelosRemotos);
         setDadosDoUsuario(activeUser.id);
         try {
           const unidadesBanco = await carregarUnidadesEscolares(client);
@@ -328,6 +338,42 @@ export default function ControleTi() {
       );
     } finally {
       setCarregandoSolicitacoesAdmin(false);
+    }
+  }
+
+  async function adicionarModeloToner(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const client = supabase;
+    const nome = novoModeloToner.trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR");
+
+    if (!client || perfilUsuario?.papel !== "admin") {
+      setErroModelosToner("Somente uma conta administradora pode cadastrar modelos.");
+      return;
+    }
+    if (nome.length < 2 || nome.length > 80) {
+      setErroModelosToner("Informe um modelo com 2 a 80 caracteres.");
+      return;
+    }
+    if (modelosToner.some((modelo) => modelo.toLocaleUpperCase("pt-BR") === nome)) {
+      setErroModelosToner("Esse modelo já está no catálogo.");
+      return;
+    }
+
+    setSalvandoModeloToner(true);
+    setErroModelosToner("");
+    try {
+      const modeloSalvo = await salvarModeloToner(client, nome);
+      setModelosToner((atuais) =>
+        [...atuais, modeloSalvo].sort((a, b) => a.localeCompare(b, "pt-BR")),
+      );
+      setNovoModeloToner("");
+      setMensagem(`Modelo ${modeloSalvo} adicionado ao catálogo.`);
+    } catch (modelError) {
+      setErroModelosToner(
+        mensagemErro(modelError, "Não foi possível adicionar o modelo de toner."),
+      );
+    } finally {
+      setSalvandoModeloToner(false);
     }
   }
 
@@ -765,7 +811,7 @@ export default function ControleTi() {
       return;
     }
     if (!assinaturaDesenhadaRef.current) {
-      setErro("Colete a assinatura do recebedor.");
+      setErro("Colete a assinatura de quem está recebendo.");
       return;
     }
     if (!acaoPendente) return;
@@ -914,7 +960,7 @@ export default function ControleTi() {
       : []),
   ];
   const tonerModelsDisponiveis = Array.from(
-    new Set([...tonerModels, ...dados.cartuchos.map((item) => item.modelo)]),
+    new Set([...tonerModelsPadrao, ...modelosToner, ...dados.cartuchos.map((item) => item.modelo)]),
   );
   const cartuchosFiltrados = filtroModelo
     ? dados.cartuchos.filter((item) => item.modelo === filtroModelo)
@@ -1150,7 +1196,7 @@ export default function ControleTi() {
             </>
           ) : (
             <>
-              <span>
+              <span className="session-user">
                 {perfilUsuario
                   ? `${perfilUsuario.nome} · Matrícula ${perfilUsuario.matricula}${perfilUsuario.papel === "admin" ? " · Administrador" : ""}`
                   : "Usuário"}
@@ -1232,7 +1278,7 @@ export default function ControleTi() {
                   <label htmlFor="cadModelo">Tipo de toner</label>
                   <select id="cadModelo" value={cadModelo} onChange={(e) => setCadModelo(e.target.value)}>
                     <option value="">Selecione o tipo de toner</option>
-                    {tonerModels.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                    {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
                   </select>
                 </div>
                 <div className="field field-small">
@@ -1360,7 +1406,7 @@ export default function ControleTi() {
               <div className="card-heading"><div><span className="eyebrow">Histórico</span><h2>Saídas registradas</h2></div></div>
               <TableWrap>
                 <table>
-                  <thead><tr><th>Data/Hora</th><th>Cartucho</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebedor</th><th>Registrado por</th><th>Ação</th></tr></thead>
+                  <thead><tr><th>Data/Hora</th><th>Cartucho</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebido por</th><th>Registrado por</th><th>Ação</th></tr></thead>
                   <tbody>
                     {dados.saidas.length === 0 ? <EmptyRow colSpan={9} text="Nenhuma saída registrada." /> : dados.saidas.map((saida, index) => (
                       <tr key={`${saida.data}-${index}`}><td>{saida.data}</td><td>{saida.modelo}</td><td>{saida.localTipo}</td><td>{saida.destino}</td><td>{saida.impressoraUso}</td><td>{saida.qtd}</td><td>{saida.recebedor}</td><td>{saida.registradoPorNome ?? "Não registrado"}</td><td><button className="icon-button" type="button" onClick={() => reimprimir(saida.recibo)} title="Reimprimir"><Printer size={16} /></button></td></tr>
@@ -1406,6 +1452,38 @@ export default function ControleTi() {
 
         {aba === "admin" && perfilUsuario?.papel === "admin" && (
           <section className="panel">
+            <div className="card">
+              <div className="card-heading">
+                <div>
+                  <span className="eyebrow">Catálogo</span>
+                  <h2>Modelos de toner</h2>
+                </div>
+              </div>
+              <p className="admin-help">
+                Adicione um modelo ao catálogo compartilhado. Ele ficará disponível nos cadastros, saídas e filtros.
+              </p>
+              <form className="toner-model-form" onSubmit={(event) => void adicionarModeloToner(event)}>
+                <div className="field">
+                  <label htmlFor="novoModeloToner">Novo modelo</label>
+                  <input
+                    id="novoModeloToner"
+                    value={novoModeloToner}
+                    onChange={(event) => setNovoModeloToner(event.target.value)}
+                    maxLength={80}
+                    placeholder="Ex.: HP4103"
+                    autoComplete="off"
+                    required
+                  />
+                </div>
+                <button className="button primary" type="submit" disabled={salvandoModeloToner}>
+                  {salvandoModeloToner ? "Salvando..." : "Adicionar modelo"}
+                </button>
+              </form>
+              {erroModelosToner && <p className="admin-error" role="alert">{erroModelosToner}</p>}
+              <ul className="toner-model-list" aria-label="Modelos de toner cadastrados">
+                {modelosToner.map((modelo) => <li key={modelo}>{modelo}</li>)}
+              </ul>
+            </div>
             <div className="card">
               <div className="card-heading">
                 <div>
@@ -1488,7 +1566,7 @@ export default function ControleTi() {
             <div className="modal-header"><div><span className="eyebrow">Comprovante</span><h2 id="assinaturaTitulo">Assinatura de recebimento</h2></div><button className="icon-button" type="button" onClick={fecharAssinatura} aria-label="Fechar"><X size={18} /></button></div>
             <p className="receipt-summary">{resumo}</p>
             <div className="form-grid modal-fields">
-              <div className="field"><label htmlFor="recebedor">Nome completo</label><input id="recebedor" value={recebedor} onChange={(e) => setRecebedor(e.target.value)} placeholder="Quem está retirando" /></div>
+              <div className="field"><label htmlFor="recebedor">Recebido por</label><input id="recebedor" value={recebedor} onChange={(e) => setRecebedor(e.target.value)} placeholder="Quem está retirando" /></div>
               <div className="field"><label htmlFor="documento">Matrícula ou CPF</label><input id="documento" value={documento} onChange={(e) => setDocumento(e.target.value)} placeholder="Opcional" /></div>
             </div>
             <label className="signature-label">Assinatura</label>
@@ -1510,9 +1588,9 @@ export default function ControleTi() {
           <hr />
           {reciboImpressao.linhas.map((linha) => <p key={linha}>{linha}</p>)}
           <hr />
-          <p><strong>Recebedor:</strong> {reciboImpressao.recebedor}</p>
+          <p><strong>Recebido por:</strong> {reciboImpressao.recebedor}</p>
           <p><strong>Matrícula/CPF:</strong> {reciboImpressao.documento || "-"}</p>
-          <div className="print-signature"><Image src={reciboImpressao.assinatura} alt="Assinatura do recebedor" width={180} height={65} unoptimized /><p>Assinatura do recebedor</p></div>
+          <div className="print-signature"><Image src={reciboImpressao.assinatura} alt="Assinatura de quem recebeu" width={180} height={65} unoptimized /><p>Assinatura de quem recebeu</p></div>
         </div>
       )}
     </div>

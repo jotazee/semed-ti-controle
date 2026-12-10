@@ -12,7 +12,8 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
 6. Execute [`supabase/migrations/20261210112300_add_ti_access_requests.sql`](./supabase/migrations/20261210112300_add_ti_access_requests.sql) para habilitar pedidos de acesso enviados diretamente ao Supabase. O formulário recebe somente nome e matrícula; não cria conta nem senha e não concede acesso automaticamente.
 7. Execute [`supabase/migrations/20261210114000_add_admin_access_management.sql`](./supabase/migrations/20261210114000_add_admin_access_management.sql) para habilitar o perfil de administrador e as funções protegidas de aprovação.
 8. Execute [`supabase/migrations/20261210123000_grant_ti_data_access.sql`](./supabase/migrations/20261210123000_grant_ti_data_access.sql) para conceder aos usuários autenticados os privilégios SQL necessários às tabelas protegidas por RLS.
-9. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
+9. Execute [`supabase/migrations/20261210130000_create_toner_models.sql`](./supabase/migrations/20261210130000_create_toner_models.sql) para criar o catálogo compartilhado de modelos de toner. Administradores podem adicionar modelos pela aba **Administração**; os modelos ficam disponíveis nos cadastros, saídas e filtros.
+10. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
    select id, nome, matricula, status, criada_em
@@ -40,7 +41,7 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
    A pessoa administradora verá a aba **Administração** no sistema. Para aprovar outros pedidos, primeiro crie a conta pelo painel **Authentication > Users** com o e-mail técnico `<matrícula>@<project-ref>.supabase.co`; depois use **Administração > Aprovar**. O sistema associa a conta existente à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
 
    Esse e-mail técnico não recebe mensagens; defina ou redefina a senha no Supabase e não a compartilhe por mensagem. Usuários ativos cadastrados em `usuarios_ti` podem usar o sistema; somente o perfil `admin` acessa as funções administrativas, protegidas também no banco.
-10. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
+11. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
