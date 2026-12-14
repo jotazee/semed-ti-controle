@@ -72,9 +72,19 @@ export function lerConfiguracao(): ConfiguracaoRecuperacao | null {
   const chaveSecreta = process.env.SUPABASE_SECRET_KEY;
   const segredoCodigo = process.env.RECUPERACAO_SENHA_SEGREDO;
 
-  if (!supabaseUrl || !chaveSecreta || !segredoCodigo || segredoCodigo.length < 32) return null;
   const smtp = lerSmtp();
-  if (!smtp && process.env.NODE_ENV === "production") return null;
+  // Só os nomes, nunca os valores: aparece nos logs da Vercel para achar a variável errada.
+  const problemas = [
+    !supabaseUrl && "NEXT_PUBLIC_SUPABASE_URL ausente",
+    !chaveSecreta && "SUPABASE_SECRET_KEY ausente",
+    !segredoCodigo && "RECUPERACAO_SENHA_SEGREDO ausente",
+    segredoCodigo && segredoCodigo.length < 32 && "RECUPERACAO_SENHA_SEGREDO com menos de 32 caracteres",
+    !smtp && process.env.NODE_ENV === "production" && "SMTP_USUARIO ou SMTP_SENHA ausente",
+  ].filter(Boolean);
+  if (problemas.length > 0 || !supabaseUrl || !chaveSecreta || !segredoCodigo) {
+    console.error(`[recuperar-senha] Configuração incompleta: ${problemas.join("; ")}`);
+    return null;
+  }
 
   return { supabaseUrl, chaveSecreta, segredoCodigo, smtp };
 }
