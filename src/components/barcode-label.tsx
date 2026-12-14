@@ -11,9 +11,12 @@ const CODE39_PATTERNS: Record<string, string> = {
   "7": "nnnwnnwnw",
   "8": "wnnwnnwnn",
   "9": "nnwwnnwnn",
+  P: "nnwnwnwnn",
+  S: "nnwnnwwnn",
+  T: "nnnnwnwwn",
+  U: "wwnnnwnnn",
   N: "nnnnwnnww",
   O: "wnnnwnnwn",
-  T: "nnnnwnwnw",
 };
 
 function createBars(code: string) {

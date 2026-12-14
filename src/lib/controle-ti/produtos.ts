@@ -1,0 +1,28 @@
+import type { Cartucho, CorToner, TipoSuprimento } from "@/types/controle-ti";
+
+export function descreverProduto(
+  tipo: TipoSuprimento,
+  cor: CorToner | null,
+  modelo: string,
+): string {
+  return `${tipo}${cor ? ` · ${cor}` : ""} — ${modelo}`;
+}
+
+/** Descreve itens de histórico usando o tipo e a cor atuais do produto, quando ele ainda existe. */
+export function criarDescritorHistorico(cartuchos: Cartucho[]) {
+  const produtosPorCodigo = new Map(cartuchos.map((item) => [item.codigo, item]));
+  return (codigo: string, modelo: string) => {
+    const produto = produtosPorCodigo.get(codigo);
+    return descreverProduto(produto?.tipo ?? "Toner", produto?.cor ?? null, modelo);
+  };
+}
+
+export function gerarCodigoInterno(tipo: TipoSuprimento, cartuchos: Cartucho[]) {
+  let codigo = "";
+  const prefixo = tipo === "Toner" ? "TON" : "SUP";
+  do {
+    const [valor] = crypto.getRandomValues(new Uint32Array(1));
+    codigo = `${prefixo}-${String(valor % 1_000_000_000).padStart(9, "0")}`;
+  } while (cartuchos.some((item) => item.codigo === codigo));
+  return codigo;
+}
