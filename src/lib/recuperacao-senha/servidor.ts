@@ -2,6 +2,7 @@ import "server-only";
 
 import { createHmac, randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
+import nodemailer from "nodemailer";
 
 /** Mesma regra da tela de solicitação de acesso. */
 export const REGEX_MATRICULA = /^\d{1,20}$/;
@@ -35,30 +36,47 @@ type DatabaseRecuperacao = {
   };
 };
 
+type ConfiguracaoSmtp = {
+  host: string;
+  porta: number;
+  usuario: string;
+  senha: string;
+  remetente: string;
+};
+
 type ConfiguracaoRecuperacao = {
   supabaseUrl: string;
   chaveSecreta: string;
   segredoCodigo: string;
-  resendApiKey: string | null;
-  remetente: string | null;
+  /** null só fora de produção: o código vai para o terminal em vez de ser enviado. */
+  smtp: ConfiguracaoSmtp | null;
 };
+
+function lerSmtp(): ConfiguracaoSmtp | null {
+  const host = process.env.SMTP_HOST || "smtp.gmail.com";
+  const porta = Number(process.env.SMTP_PORTA || 465);
+  const usuario = process.env.SMTP_USUARIO;
+  let senha = process.env.SMTP_SENHA;
+  if (!usuario || !senha || !Number.isInteger(porta)) return null;
+  // O Google exibe a senha de app em blocos separados por espaços; ela não contém espaços.
+  if (host === "smtp.gmail.com") senha = senha.replace(/\s+/g, "");
+  return { host, porta, usuario, senha, remetente: process.env.EMAIL_REMETENTE || usuario };
+}
 
 /**
  * Lê as variáveis de ambiente do servidor. Devolve null se faltar algo essencial;
- * sem a chave da Resend, só o modo de desenvolvimento funciona (o código vai para o log).
+ * sem SMTP, só o modo de desenvolvimento funciona (o código vai para o terminal).
  */
 export function lerConfiguracao(): ConfiguracaoRecuperacao | null {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const chaveSecreta = process.env.SUPABASE_SECRET_KEY;
   const segredoCodigo = process.env.RECUPERACAO_SENHA_SEGREDO;
-  const resendApiKey = process.env.RESEND_API_KEY || null;
-  const remetente = process.env.EMAIL_REMETENTE || null;
 
   if (!supabaseUrl || !chaveSecreta || !segredoCodigo || segredoCodigo.length < 32) return null;
-  const podeEnviar = Boolean(resendApiKey && remetente);
-  if (!podeEnviar && process.env.NODE_ENV === "production") return null;
+  const smtp = lerSmtp();
+  if (!smtp && process.env.NODE_ENV === "production") return null;
 
-  return { supabaseUrl, chaveSecreta, segredoCodigo, resendApiKey, remetente };
+  return { supabaseUrl, chaveSecreta, segredoCodigo, smtp };
 }
 
 export function criarClienteAdmin(config: ConfiguracaoRecuperacao) {
@@ -99,7 +117,7 @@ export async function enviarEmailCodigo(
   destino: { email: string; nome: string },
   codigo: string,
 ): Promise<void> {
-  if (!config.resendApiKey || !config.remetente) {
+  if (!config.smtp) {
     // Só chega aqui fora de produção (ver lerConfiguracao).
     console.info(`[recuperar-senha] Código para ${mascararEmail(destino.email)}: ${codigo}`);
     return;
@@ -126,25 +144,25 @@ export async function enviarEmailCodigo(
       <p style="color:#5b6573;font-size:13px">Secretaria Municipal de Educação — Setor de TI</p>
     </div>`;
 
-  const resposta = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${config.resendApiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: config.remetente,
-      to: [destino.email],
-      subject: `${codigo} é o seu código de recuperação de senha`,
-      text: texto,
-      html,
-    }),
-    signal: AbortSignal.timeout(10_000),
+  const { smtp } = config;
+  const transporte = nodemailer.createTransport({
+    host: smtp.host,
+    port: smtp.porta,
+    secure: smtp.porta === 465,
+    requireTLS: smtp.porta !== 465,
+    auth: { user: smtp.usuario, pass: smtp.senha },
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 15_000,
   });
 
-  if (!resposta.ok) {
-    throw new Error(`Resend respondeu ${resposta.status}: ${await resposta.text()}`);
-  }
+  await transporte.sendMail({
+    from: smtp.remetente,
+    to: destino.email,
+    subject: `${codigo} é o seu código de recuperação de senha`,
+    text: texto,
+    html,
+  });
 }
 
 /** Espera até completar `minimoMs` desde `inicio`, para a resposta não revelar o caminho seguido. */

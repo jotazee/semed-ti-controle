@@ -66,11 +66,12 @@ As rotas `/api/recuperar-senha/*` rodam no servidor e precisam destas variáveis
 ```env
 SUPABASE_SECRET_KEY=sua-chave-secreta
 RECUPERACAO_SENHA_SEGREDO=texto-aleatorio-com-32-caracteres-ou-mais
-RESEND_API_KEY=re_...
-EMAIL_REMETENTE="SEMED TI <nao-responda@seu-dominio>"
+SMTP_USUARIO=ti@seu-dominio
+SMTP_SENHA=senha-de-app-do-google
+EMAIL_REMETENTE="SEMED TI <ti@seu-dominio>"
 ```
 
-A chave secreta dá acesso total ao banco: nunca a coloque em variável `NEXT_PUBLIC_` nem no código. Para gerar o segredo, use por exemplo `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. A Resend só entrega para qualquer destinatário depois que o domínio do remetente é verificado. Em desenvolvimento, sem `RESEND_API_KEY`, o código é exibido no terminal do `npm run dev`.
+A chave secreta dá acesso total ao banco: nunca a coloque em variável `NEXT_PUBLIC_` nem no código. Para gerar o segredo, use por exemplo `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. O e-mail é enviado por SMTP, por padrão pelo Gmail/Google Workspace (`smtp.gmail.com`, porta 465; use `SMTP_HOST` e `SMTP_PORTA` para outro provedor). Em `SMTP_SENHA` vai uma **senha de app** da conta remetente (Conta Google > Segurança > Verificação em duas etapas > Senhas de app), nunca a senha normal. Para evitar que os códigos caiam no spam, o domínio deve publicar SPF (`v=spf1 include:_spf.google.com ~all`) e DKIM. Em desenvolvimento, sem `SMTP_USUARIO` e `SMTP_SENHA`, o código é exibido no terminal do `npm run dev`.
 
 ## Executar localmente
 

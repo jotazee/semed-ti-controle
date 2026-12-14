@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { z } from "zod";
 import {
   REGEX_MATRICULA,
@@ -13,7 +14,7 @@ const corpoSchema = z.object({
   matricula: z.string().trim().regex(REGEX_MATRICULA),
 });
 
-/** Tempo mínimo de resposta: o envio do e-mail não pode denunciar que a matrícula existe. */
+/** Tempo mínimo de resposta, igual para matrículas cadastradas ou não. */
 const TEMPO_MINIMO_MS = 1500;
 
 const RESPOSTA_PADRAO = {
@@ -53,7 +54,16 @@ export async function POST(request: Request) {
     if (error) throw error;
 
     const destino = data?.[0];
-    if (destino) await enviarEmailCodigo(config, destino, codigo);
+    if (destino) {
+      // Envia depois de responder: o tempo do SMTP não pode denunciar que a matrícula existe.
+      after(async () => {
+        try {
+          await enviarEmailCodigo(config, destino, codigo);
+        } catch (erroEnvio) {
+          console.error("[recuperar-senha] Falha ao enviar o e-mail:", erroEnvio);
+        }
+      });
+    }
   } catch (erro) {
     // Falhas internas também recebem a resposta padrão, para não diferenciar matrículas.
     console.error("[recuperar-senha] Falha ao gerar ou enviar o código:", erro);
