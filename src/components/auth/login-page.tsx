@@ -4,6 +4,7 @@ import { Check, LogIn, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { RecuperarSenha } from "@/components/auth/recuperar-senha";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import type { ModoOperacao, Notificar } from "@/lib/controle-ti/sessao";
@@ -31,9 +32,10 @@ export function LoginPage({
   const [matricula, setMatricula] = useState("");
   const [senha, setSenha] = useState("");
   const [entrando, setEntrando] = useState(false);
-  const [solicitandoAcesso, setSolicitandoAcesso] = useState(false);
+  const [tela, setTela] = useState<"login" | "solicitar-acesso" | "recuperar-senha">("login");
   const [nomeSolicitante, setNomeSolicitante] = useState("");
   const [matriculaSolicitante, setMatriculaSolicitante] = useState("");
+  const [emailSolicitante, setEmailSolicitante] = useState("");
   const [enviandoSolicitacao, setEnviandoSolicitacao] = useState(false);
   const [solicitacaoEnviada, setSolicitacaoEnviada] = useState(false);
 
@@ -68,6 +70,7 @@ export function LoginPage({
     event.preventDefault();
     const nome = nomeSolicitante.trim().replace(/\s+/g, " ");
     const matriculaNormalizada = matriculaSolicitante.trim();
+    const email = emailSolicitante.trim().toLowerCase();
 
     if (nome.length < 2 || nome.length > 120) {
       setErro("Informe o nome completo (de 2 a 120 caracteres).");
@@ -75,6 +78,10 @@ export function LoginPage({
     }
     if (!/^\d{1,20}$/.test(matriculaNormalizada)) {
       setErro("A matrícula deve conter de 1 a 20 números.");
+      return;
+    }
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || email.length > 254) {
+      setErro("Informe um e-mail válido.");
       return;
     }
     if (!supabase) {
@@ -86,7 +93,7 @@ export function LoginPage({
     setErro("");
     setSolicitacaoEnviada(false);
     try {
-      await solicitarAcessoTI(supabase, nome, matriculaNormalizada);
+      await solicitarAcessoTI(supabase, nome, matriculaNormalizada, email);
       setSolicitacaoEnviada(true);
     } catch (requestError) {
       setErro(mensagemErro(requestError, "Não foi possível enviar a solicitação ao Supabase."));
@@ -95,8 +102,8 @@ export function LoginPage({
     }
   }
 
-  function alternarFormulario(solicitar: boolean) {
-    setSolicitandoAcesso(solicitar);
+  function alternarTela(proxima: typeof tela) {
+    setTela(proxima);
     setSolicitacaoEnviada(false);
     setErro("");
   }
@@ -131,12 +138,25 @@ export function LoginPage({
         </div>
 
         <section className="login-form-panel" aria-labelledby="login-title">
-          {solicitandoAcesso ? (
+          {tela === "recuperar-senha" ? (
+            <RecuperarSenha
+              erro={erro}
+              setErro={setErro}
+              matriculaInicial={matricula.trim()}
+              onVoltar={(matriculaRedefinida) => {
+                if (matriculaRedefinida) {
+                  setMatricula(matriculaRedefinida);
+                  setSenha("");
+                }
+                alternarTela("login");
+              }}
+            />
+          ) : tela === "solicitar-acesso" ? (
             <>
               <span className="eyebrow">Solicitação de acesso</span>
               <h2 id="login-title">Solicitar novo usuário</h2>
               <p className="login-intro">
-                Informe seu nome e matrícula. O administrador analisará o pedido; nenhuma conta ou senha será criada por este formulário.
+                Informe seu nome, matrícula e e-mail. O administrador analisará o pedido; nenhuma conta ou senha será criada por este formulário.
               </p>
               <form className="login-form" onSubmit={enviarSolicitacaoAcesso}>
                 <div className="field">
@@ -165,6 +185,20 @@ export function LoginPage({
                     placeholder="Ex.: 48013"
                   />
                 </div>
+                <div className="field">
+                  <label htmlFor="solicitacaoEmail">E-mail</label>
+                  <input
+                    id="solicitacaoEmail"
+                    type="email"
+                    autoComplete="email"
+                    maxLength={254}
+                    required
+                    value={emailSolicitante}
+                    onChange={(event) => setEmailSolicitante(event.target.value)}
+                    placeholder="nome@exemplo.com"
+                  />
+                  <span className="field-hint">Usado somente para recuperar a senha.</span>
+                </div>
                 {erro && <p className="login-error" role="alert">{erro}</p>}
                 {solicitacaoEnviada && (
                   <p className="login-success" role="status">
@@ -187,7 +221,7 @@ export function LoginPage({
               <button
                 className="login-access-link"
                 type="button"
-                onClick={() => alternarFormulario(false)}
+                onClick={() => alternarTela("login")}
               >
                 Voltar ao login
               </button>
@@ -223,6 +257,15 @@ export function LoginPage({
                     onChange={(event) => setSenha(event.target.value)}
                   />
                 </div>
+                {!modoLocal && (
+                  <button
+                    className="login-access-link login-forgot-link"
+                    type="button"
+                    onClick={() => alternarTela("recuperar-senha")}
+                  >
+                    Esqueci minha senha
+                  </button>
+                )}
                 {erro && <p className="login-error" role="alert">{erro}</p>}
                 <button className="button primary" type="submit" disabled={entrando}>
                   <span>{entrando ? "Entrando..." : "Entrar"}</span>
@@ -242,7 +285,7 @@ export function LoginPage({
                 <button
                   className="login-access-link"
                   type="button"
-                  onClick={() => alternarFormulario(true)}
+                  onClick={() => alternarTela("solicitar-acesso")}
                 >
                   Solicitar novo usuário
                 </button>

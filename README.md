@@ -17,7 +17,8 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
 11. Execute [`supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql`](./supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql) para habilitar o aviso mensal e o fechamento administrativo do histórico de suprimentos. Os registros só são excluídos depois que a pessoa administradora confirma que arquivou o relatório; os saldos atuais são preservados.
 12. Execute [`supabase/migrations/20261210180000_add_toner_delivery_person.sql`](./supabase/migrations/20261210180000_add_toner_delivery_person.sql) para registrar o nome obrigatório do entregador nas novas entradas.
 13. Execute [`supabase/migrations/20261210190000_add_consumable_product_types.sql`](./supabase/migrations/20261210190000_add_consumable_product_types.sql) para classificar os produtos como toner, cilindro, belt, unidade de fusão ou outro, além de registrar a cor dos toners.
-14. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
+14. Execute [`supabase/migrations/20261214120000_add_password_recovery.sql`](./supabase/migrations/20261214120000_add_password_recovery.sql) para habilitar o e-mail de recuperação e os códigos de redefinição de senha (veja [Recuperação de senha](#recuperação-de-senha)).
+15. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
    select id, nome, matricula, status, criada_em
@@ -45,7 +46,7 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
    A pessoa administradora verá a aba **Administração** no sistema. Para aprovar outros pedidos, primeiro crie a conta pelo painel **Authentication > Users** com o e-mail técnico `<matrícula>@<project-ref>.supabase.co`; depois use **Administração > Aprovar**. O sistema associa a conta existente à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
 
    Esse e-mail técnico não recebe mensagens; defina ou redefina a senha no Supabase e não a compartilhe por mensagem. Usuários ativos cadastrados em `usuarios_ti` podem usar o sistema; somente o perfil `admin` acessa as funções administrativas, protegidas também no banco.
-15. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
+16. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
@@ -53,6 +54,23 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
    ```
 
    Não use nem compartilhe uma chave `service_role` ou outra chave secreta no navegador. O acesso às tabelas é limitado por políticas RLS a usuários autenticados. O arquivo `.env.local` não deve ser enviado ao Git.
+
+## Recuperação de senha
+
+Na tela de login, **Esqueci minha senha** envia um código de 6 números para o e-mail de recuperação vinculado à matrícula. O código vale 15 minutos, é aceito uma única vez e é bloqueado após 5 tentativas erradas; cada matrícula pode pedir no máximo 1 código por minuto e 5 por hora. A resposta é a mesma para matrículas cadastradas ou não.
+
+O e-mail de recuperação é informado na solicitação de acesso (e copiado ao aprovar) ou cadastrado pelo próprio usuário no botão **E-mail** do cabeçalho. Quem não tiver e-mail cadastrado precisa pedir a troca de senha ao administrador.
+
+As rotas `/api/recuperar-senha/*` rodam no servidor e precisam destas variáveis, configuradas na Vercel (e em `.env.local` para testar):
+
+```env
+SUPABASE_SECRET_KEY=sua-chave-secreta
+RECUPERACAO_SENHA_SEGREDO=texto-aleatorio-com-32-caracteres-ou-mais
+RESEND_API_KEY=re_...
+EMAIL_REMETENTE="SEMED TI <nao-responda@seu-dominio>"
+```
+
+A chave secreta dá acesso total ao banco: nunca a coloque em variável `NEXT_PUBLIC_` nem no código. Para gerar o segredo, use por exemplo `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. A Resend só entrega para qualquer destinatário depois que o domínio do remetente é verificado. Em desenvolvimento, sem `RESEND_API_KEY`, o código é exibido no terminal do `npm run dev`.
 
 ## Executar localmente
 

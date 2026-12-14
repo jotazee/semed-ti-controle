@@ -104,25 +104,26 @@ export function SolicitacoesAcesso({ sessao, setMensagem, setErro }: Solicitacoe
         </button>
       </div>
       <p className="admin-help">
-        Para aprovar, crie primeiro a conta em Supabase Authentication &gt; Users com o e-mail técnico mostrado. A senha é definida no Supabase, nunca neste painel.
+        Para aprovar, crie primeiro a conta em Supabase Authentication &gt; Users com o e-mail técnico mostrado. A senha é definida no Supabase, nunca neste painel. O e-mail de recuperação informado na solicitação é salvo no cadastro ao aprovar.
       </p>
       {erroLista && <p className="admin-error" role="alert">{erroLista}</p>}
       <TableWrap>
         <table>
           <thead>
-            <tr><th>Nome</th><th>Matrícula</th><th>Solicitada em</th><th>Ações</th></tr>
+            <tr><th>Nome</th><th>Matrícula</th><th>E-mail de recuperação</th><th>Solicitada em</th><th>Ações</th></tr>
           </thead>
           <tbody>
             {carregando ? (
-              <EmptyRow colSpan={4} text="Carregando solicitações..." />
+              <EmptyRow colSpan={5} text="Carregando solicitações..." />
             ) : solicitacoes.length === 0 ? (
-              <EmptyRow colSpan={4} text="Nenhuma solicitação pendente." />
+              <EmptyRow colSpan={5} text="Nenhuma solicitação pendente." />
             ) : solicitacoes.map((solicitacao) => {
               const email = emailInternoDaMatricula(solicitacao.matricula);
               return (
                 <tr key={solicitacao.id}>
                   <td>{solicitacao.nome}</td>
                   <td>{solicitacao.matricula}</td>
+                  <td>{solicitacao.email ?? "Não informado"}</td>
                   <td>{new Date(solicitacao.criadaEm).toLocaleString("pt-BR")}</td>
                   <td>
                     <div className="admin-actions">

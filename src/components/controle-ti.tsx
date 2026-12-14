@@ -16,6 +16,7 @@ import { LoginPage } from "@/components/auth/login-page";
 import { AbaEstoque } from "@/components/estoque/aba-estoque";
 import { FechamentoMensal } from "@/components/fechamento/fechamento-mensal";
 import { BannerModo, CartaoMigracao } from "@/components/layout/avisos-sistema";
+import { ModalEmailRecuperacao } from "@/components/layout/modal-email-recuperacao";
 import { Topbar } from "@/components/layout/topbar";
 import { AbaPcsEscolas, AbaPcsSede } from "@/components/pcs/abas-pcs";
 import { ModalAssinatura } from "@/components/recibos/modal-assinatura";
@@ -55,11 +56,13 @@ export default function ControleTi() {
     importarDados,
     dispensarMigracao,
     tentarCarregarNovamente,
+    atualizarEmailRecuperacao,
   } = useSessaoTI(setMensagem, setErro);
   const { recibo, imprimirRecibo, imprimirAlvo, imprimirEtiqueta } = useImpressao();
   const [aba, setAba] = useState<TabId>("cartuchos");
   const [loginPreviewLocal, setLoginPreviewLocal] = useState(false);
   const [pedidoAssinatura, setPedidoAssinatura] = useState<PedidoAssinatura | null>(null);
+  const [editandoEmail, setEditandoEmail] = useState(false);
 
   const { modo, usuario, perfil } = sessao;
   const ehAdmin = perfil?.papel === "admin";
@@ -146,8 +149,21 @@ export default function ControleTi() {
         temaEscuro={temaEscuro}
         onAlternarTema={alternarTema}
         onVisualizarLogin={podeVisualizarLoginLocal ? () => setLoginPreviewLocal(true) : undefined}
+        onEditarEmail={() => setEditandoEmail(true)}
         onSair={() => void sair()}
       />
+      {editandoEmail && sessao.client && perfil && (
+        <ModalEmailRecuperacao
+          client={sessao.client}
+          emailAtual={perfil.emailRecuperacao}
+          onFechar={() => setEditandoEmail(false)}
+          onSalvo={(email) => {
+            atualizarEmailRecuperacao(email);
+            setEditandoEmail(false);
+            setMensagem("E-mail de recuperação salvo.");
+          }}
+        />
+      )}
 
       <nav className="tabs" aria-label="Seções do sistema">
         {tabs.map((item) => (

@@ -210,6 +210,10 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     setCandidatoMigracao(null);
   }
 
+  function atualizarEmailRecuperacao(email: string) {
+    setPerfil((atual) => (atual ? { ...atual, emailRecuperacao: email } : atual));
+  }
+
   function tentarCarregarNovamente() {
     setErroCarregamentoBanco("");
     setTentativaBanco((tentativa) => tentativa + 1);
@@ -248,5 +252,6 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     importarDados,
     dispensarMigracao,
     tentarCarregarNovamente,
+    atualizarEmailRecuperacao,
   };
 }
