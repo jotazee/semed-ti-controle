@@ -44,6 +44,14 @@ type CartuchoRow = {
   excluido_em?: string | null;
 };
 
+type CodigoVinculadoRow = {
+  codigo_barras: string;
+  codigo_produto: string;
+  criado_em: string;
+  registrado_por: string | null;
+  registrado_por_nome: string | null;
+};
+
 type AjusteCartuchoRow = {
   id: string;
   data: string;
@@ -217,6 +225,7 @@ type Database = {
       cartuchos: Table<CartuchoRow, CartuchoRow>;
       entradas_cartucho: Table<EntradaCartuchoRow, EntradaCartuchoInsert>;
       ajustes_cartuchos: Table<AjusteCartuchoRow, AjusteCartuchoRow>;
+      codigos_vinculados: Table<CodigoVinculadoRow, CodigoVinculadoRow>;
       saidas: Table<SaidaRow, SaidaInsert>;
       pcs_escolas: Table<PcEscolaRow, PcEscolaInsert>;
       pcs_sede: Table<PcSedeRow, PcSedeInsert>;
@@ -252,6 +261,14 @@ type Database = {
           p_data: string;
         };
         Returns: AjusteCartuchoRow;
+      };
+      vincular_codigo_barras: {
+        Args: { p_codigo_produto: string; p_codigo_barras: string };
+        Returns: CodigoVinculadoRow;
+      };
+      desvincular_codigo_barras: {
+        Args: { p_codigo_barras: string };
+        Returns: undefined;
       };
       excluir_cartucho: {
         Args: { p_ajuste_id: string; p_codigo: string; p_motivo: string; p_data: string };
@@ -420,6 +437,7 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
     saidasResult,
     escolasResult,
     sedeResult,
+    vinculosResult,
   ] = await Promise.all([
     client.from("cartuchos").select("*").order("codigo"),
     client.from("entradas_cartucho").select("*").order("id", { ascending: false }),
@@ -427,6 +445,7 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
     client.from("saidas").select("*").order("data", { ascending: false }),
     client.from("pcs_escolas").select("*").order("data_entrada", { ascending: false }),
     client.from("pcs_sede").select("*").order("data_entrada", { ascending: false }),
+    client.from("codigos_vinculados").select("codigo_barras, codigo_produto").order("criado_em"),
   ]);
 
   if (cartuchosResult.error) throw cartuchosResult.error;
@@ -435,9 +454,20 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
   if (saidasResult.error) throw saidasResult.error;
   if (escolasResult.error) throw escolasResult.error;
   if (sedeResult.error) throw sedeResult.error;
+  if (vinculosResult.error) throw vinculosResult.error;
+
+  const vinculosPorProduto = new Map<string, string[]>();
+  for (const vinculo of vinculosResult.data) {
+    const lista = vinculosPorProduto.get(vinculo.codigo_produto) ?? [];
+    lista.push(vinculo.codigo_barras);
+    vinculosPorProduto.set(vinculo.codigo_produto, lista);
+  }
 
   return {
-    cartuchos: cartuchosResult.data.map(mapCartucho),
+    cartuchos: cartuchosResult.data.map((row) => ({
+      ...mapCartucho(row),
+      codigosVinculados: vinculosPorProduto.get(row.codigo) ?? [],
+    })),
     entradasCartucho: entradasResult.data.map(mapEntradaCartucho),
     ajustes: ajustesResult.data.map(mapAjusteCartucho),
     saidas: saidasResult.data.map(mapSaida),
@@ -602,6 +632,25 @@ export async function editarCartucho(
   });
   if (error) throw error;
   return mapAjusteCartucho(data);
+}
+
+/** Vincula um código de barras extra (ex.: o de fábrica) a um produto já cadastrado. */
+export async function vincularCodigoBarras(
+  client: SupabaseClient,
+  codigoProduto: string,
+  codigoBarras: string,
+): Promise<string> {
+  const { data, error } = await client.rpc("vincular_codigo_barras", {
+    p_codigo_produto: codigoProduto,
+    p_codigo_barras: codigoBarras,
+  });
+  if (error) throw error;
+  return data.codigo_barras;
+}
+
+export async function desvincularCodigoBarras(client: SupabaseClient, codigoBarras: string): Promise<void> {
+  const { error } = await client.rpc("desvincular_codigo_barras", { p_codigo_barras: codigoBarras });
+  if (error) throw error;
 }
 
 /** Exclui o produto do inventário: zera o saldo com um ajuste e mantém o histórico. */

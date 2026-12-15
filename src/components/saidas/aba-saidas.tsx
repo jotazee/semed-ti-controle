@@ -4,7 +4,7 @@ import { PenLine, Printer } from "lucide-react";
 import { Activity, useState } from "react";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
 import { agora } from "@/lib/controle-ti/datas";
-import { criarDescritorHistorico, descreverProduto } from "@/lib/controle-ti/produtos";
+import { criarDescritorHistorico, descreverProduto, encontrarProduto } from "@/lib/controle-ti/produtos";
 import type {
   Notificar,
   SessaoTI,
@@ -51,7 +51,7 @@ export function AbaSaidas({
 
   function buscarCartucho(codigo: string) {
     setSaidaCodigo(codigo);
-    const item = cartuchos.find((cartucho) => cartucho.codigo === codigo.trim());
+    const item = encontrarProduto(cartuchos, codigo);
     if (item) {
       setSaidaProdutoCodigo(item.codigo);
       setErro("");
@@ -69,7 +69,7 @@ export function AbaSaidas({
   }
 
   function prepararSaida() {
-    const item = cartuchos.find((cartucho) => cartucho.codigo === saidaCodigo.trim());
+    const item = encontrarProduto(cartuchos, saidaCodigo);
     if (!item) {
       setErro("Bipe ou selecione um produto cadastrado.");
       return;

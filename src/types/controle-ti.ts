@@ -24,6 +24,8 @@ export type Cartucho = {
   ultimaEntrada: string;
   /** Preenchido quando o produto foi excluído do inventário (o histórico é mantido). */
   excluidoEm?: string | null;
+  /** Códigos de barras extras (ex.: código de fábrica) que também identificam o produto. */
+  codigosVinculados?: string[];
 };
 
 export type Recibo = {

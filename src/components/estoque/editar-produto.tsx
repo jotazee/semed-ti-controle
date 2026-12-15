@@ -1,17 +1,20 @@
 "use client";
 
-import { Check, Trash2, X } from "lucide-react";
+import { Check, Link2, Trash2, X } from "lucide-react";
 import { useState } from "react";
-import type { FormEvent } from "react";
+import type { FormEvent, KeyboardEvent } from "react";
 import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
-import { editarCartucho, excluirCartucho } from "@/services/supabase";
+import { encontrarProduto } from "@/lib/controle-ti/produtos";
+import { desvincularCodigoBarras, editarCartucho, excluirCartucho, vincularCodigoBarras } from "@/services/supabase";
 import type { AjusteCartucho, Cartucho, CorProduto, ModeloProduto, TipoSuprimento } from "@/types/controle-ti";
 
 type EditarProdutoProps = {
   sessao: SessaoTI;
   produto: Cartucho;
+  /** Todos os produtos, para recusar um código que já é de outro produto. */
+  cartuchos: Cartucho[];
   modelosProduto: ModeloProduto[];
   setDados: SetDados;
   setMensagem: Notificar;
@@ -33,7 +36,7 @@ function descreverMudancas(antes: Cartucho, tipo: TipoSuprimento, modelo: string
  * Janela "Editar produto" do Inventário: corrige tipo, modelo, cor e o saldo (para mais
  * ou para menos). O motivo é obrigatório e a edição entra no histórico de ajustes.
  */
-export function EditarProduto({ sessao, produto, modelosProduto, setDados, setMensagem, onFechar }: EditarProdutoProps) {
+export function EditarProduto({ sessao, produto, cartuchos, modelosProduto, setDados, setMensagem, onFechar }: EditarProdutoProps) {
   const [tipo, setTipo] = useState<TipoSuprimento>(produto.tipo);
   const [modelo, setModelo] = useState(produto.modelo);
   const [cor, setCor] = useState<CorProduto | "">(produto.cor ?? "");
@@ -43,6 +46,11 @@ export function EditarProduto({ sessao, produto, modelosProduto, setDados, setMe
   const [erro, setErro] = useState("");
   /** "excluir": a janela pede a confirmação da exclusão em vez de salvar a edição. */
   const [modo, setModo] = useState<"editar" | "excluir">("editar");
+  const [novoVinculo, setNovoVinculo] = useState("");
+  const [vinculando, setVinculando] = useState(false);
+  const [erroVinculo, setErroVinculo] = useState("");
+  const vinculados = produto.codigosVinculados ?? [];
+  const ocupado = salvando || vinculando;
 
   const saldoNumero = Number(saldo);
   const saldoValido = saldo.trim() !== "" && Number.isInteger(saldoNumero) && saldoNumero >= 0;
@@ -60,6 +68,68 @@ export function EditarProduto({ sessao, produto, modelosProduto, setDados, setMe
       registradoPorEmail: sessao.usuario?.email ?? null,
       registradoPorNome: sessao.modo === "demo" ? "Demonstração" : (sessao.perfil?.nome ?? "Modo local"),
     };
+  }
+
+  function atualizarVinculos(codigos: string[]) {
+    setDados((atual) => ({
+      ...atual,
+      cartuchos: atual.cartuchos.map((item) =>
+        item.codigo === produto.codigo ? { ...item, codigosVinculados: codigos } : item,
+      ),
+    }));
+  }
+
+  async function vincular() {
+    const codigoBarras = novoVinculo.trim();
+    if (vinculando || !codigoBarras) return;
+    if (codigoBarras.length > 80) {
+      setErroVinculo("O código de barras pode ter no máximo 80 caracteres.");
+      return;
+    }
+    const dono = encontrarProduto(cartuchos, codigoBarras);
+    if (dono) {
+      setErroVinculo(dono.codigo === produto.codigo
+        ? "Este código já identifica este produto."
+        : `Este código já pertence ao produto ${dono.codigo} (${dono.modelo}).`);
+      return;
+    }
+
+    setVinculando(true);
+    setErroVinculo("");
+    try {
+      if (sessao.client) await vincularCodigoBarras(sessao.client, produto.codigo, codigoBarras);
+      atualizarVinculos([...vinculados, codigoBarras]);
+      setNovoVinculo("");
+      setMensagem(
+        `Código ${codigoBarras} vinculado ao produto ${produto.codigo}.${sessao.modo === "demo" ? " Alteração temporária da demonstração." : ""}`,
+      );
+    } catch (saveError) {
+      setErroVinculo(mensagemErro(saveError, "Não foi possível vincular o código."));
+    } finally {
+      setVinculando(false);
+    }
+  }
+
+  async function desvincular(codigoBarras: string) {
+    if (vinculando) return;
+    setVinculando(true);
+    setErroVinculo("");
+    try {
+      if (sessao.client) await desvincularCodigoBarras(sessao.client, codigoBarras);
+      atualizarVinculos(vinculados.filter((item) => item !== codigoBarras));
+      setMensagem(`Código ${codigoBarras} desvinculado do produto ${produto.codigo}.`);
+    } catch (saveError) {
+      setErroVinculo(mensagemErro(saveError, "Não foi possível remover o vínculo."));
+    } finally {
+      setVinculando(false);
+    }
+  }
+
+  /** O leitor de código termina com Enter: aqui ele vincula, em vez de enviar o formulário. */
+  function aoTeclarNoVinculo(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    void vincular();
   }
 
   async function excluir() {
@@ -273,6 +343,58 @@ export function EditarProduto({ sessao, produto, modelosProduto, setDados, setMe
               </span>
             </div>
           </div>
+          <section className="linked-codes" aria-labelledby="vinculadosTitulo">
+            <h3 id="vinculadosTitulo">Códigos de barras vinculados</h3>
+            <p className="field-hint">
+              Bipe o código de fábrica da caixa para que ele também encontre este produto, com o mesmo saldo e histórico.
+            </p>
+            {vinculados.length > 0 && (
+              <ul className="linked-codes-list">
+                {vinculados.map((item) => (
+                  <li key={item}>
+                    <span>{item}</span>
+                    <button
+                      className="icon-button"
+                      type="button"
+                      onClick={() => void desvincular(item)}
+                      aria-label={`Remover o vínculo do código ${item}`}
+                      title="Remover vínculo"
+                      disabled={ocupado}
+                    >
+                      <X size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="linked-codes-add">
+              <div className="field">
+              <input
+                id="editarVinculo"
+                aria-label="Código de barras para vincular"
+                value={novoVinculo}
+                onChange={(event) => {
+                  setNovoVinculo(event.target.value);
+                  setErroVinculo("");
+                }}
+                onKeyDown={aoTeclarNoVinculo}
+                placeholder="Bipe o código de fábrica"
+                autoComplete="off"
+                maxLength={80}
+                disabled={ocupado}
+              />
+              </div>
+              <button
+                className="button secondary"
+                type="button"
+                onClick={() => void vincular()}
+                disabled={ocupado || !novoVinculo.trim()}
+              >
+                <Link2 size={16} />{vinculando ? "Vinculando..." : "Vincular"}
+              </button>
+            </div>
+            {erroVinculo && <p className="admin-error" role="alert">{erroVinculo}</p>}
+          </section>
           </>
         )}
         <div className="field">

@@ -24,7 +24,7 @@ export function Inventario({ sessao, cartuchos, modelosProduto, setDados, setMen
   const [filtroCor, setFiltroCor] = useState("");
   const busca = filtroBusca.trim().toLocaleLowerCase("pt-BR");
   const cartuchosFiltrados = cartuchos.filter((item) =>
-    (!busca || `${item.codigo} ${item.modelo}`.toLocaleLowerCase("pt-BR").includes(busca)) &&
+    (!busca || `${item.codigo} ${item.codigosVinculados?.join(" ") ?? ""} ${item.modelo}`.toLocaleLowerCase("pt-BR").includes(busca)) &&
     (!filtroTipo || item.tipo === filtroTipo) &&
     (!filtroCor || item.cor === filtroCor)
   );
@@ -70,7 +70,12 @@ export function Inventario({ sessao, cartuchos, modelosProduto, setDados, setMen
               <EmptyRow colSpan={7} text={cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado."} />
             ) : cartuchosFiltrados.map((item) => (
               <tr key={item.codigo}>
-                <td>{item.codigo}</td><td>{item.tipo}</td><td>{item.cor ?? "—"}</td>
+                <td>
+                  {item.codigo}
+                  {item.codigosVinculados?.map((vinculado) => (
+                    <small key={vinculado} className="linked-code" title="Código de barras vinculado">+ {vinculado}</small>
+                  ))}
+                </td><td>{item.tipo}</td><td>{item.cor ?? "—"}</td>
                 <td><strong>{item.modelo}</strong></td>
                 <td>
                   <span className={item.estoque <= estoqueBaixoLimite ? "badge low-stock" : "badge ok"}>
@@ -98,6 +103,7 @@ export function Inventario({ sessao, cartuchos, modelosProduto, setDados, setMen
           key={produtoEditado.codigo}
           sessao={sessao}
           produto={produtoEditado}
+          cartuchos={cartuchos}
           modelosProduto={modelosProduto}
           setDados={setDados}
           setMensagem={setMensagem}

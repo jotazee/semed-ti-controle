@@ -7,7 +7,7 @@ import BarcodeLabel from "@/components/barcode-label";
 import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
 import { agora } from "@/lib/controle-ti/datas";
 import { mensagemErro } from "@/lib/controle-ti/erros";
-import { descreverProduto, gerarCodigoInterno } from "@/lib/controle-ti/produtos";
+import { descreverProduto, encontrarProduto, gerarCodigoInterno } from "@/lib/controle-ti/produtos";
 import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import { salvarCartucho } from "@/services/supabase";
 import type {
@@ -63,7 +63,7 @@ export function EntradaProduto({
     codigoRef.current?.focus();
   }, []);
 
-  const encontrado = cartuchos.find((item) => item.codigo === codigo.trim());
+  const encontrado = encontrarProduto(cartuchos, codigo);
   const ehToner = tipo === "Toner";
   const aceitaCor = tipo === "Toner" || tipo === "Cilindro";
   const sugestoesModelo = Array.from(new Set([
@@ -81,7 +81,7 @@ export function EntradaProduto({
     const anteriorEraCadastrado = Boolean(encontrado);
     setCodigo(valor);
     setErro("");
-    const existente = cartuchos.find((item) => item.codigo === valor.trim());
+    const existente = encontrarProduto(cartuchos, valor);
     if (existente) {
       setTipo(existente.tipo);
       setModelo(existente.modelo);
@@ -106,8 +106,9 @@ export function EntradaProduto({
   async function confirmar() {
     if (salvando) return;
     const codigoInformado = codigo.trim();
-    const codigoFinal = codigoInformado || gerarCodigoInterno(tipo, cartuchos);
-    const existente = cartuchos.find((item) => item.codigo === codigoFinal);
+    // Um código vinculado lança no produto dono dele, com o código principal.
+    const existente = encontrarProduto(cartuchos, codigoInformado);
+    const codigoFinal = existente?.codigo ?? (codigoInformado || gerarCodigoInterno(tipo, cartuchos));
     const tipoFinal = existente?.tipo ?? tipo;
     const modeloFinal = (existente?.modelo ?? modelo).trim();
     const corFinal = tipoFinal === "Toner" || tipoFinal === "Cilindro"
@@ -247,6 +248,8 @@ export function EntradaProduto({
             <small className="field-hint">
               {encontrado?.excluidoEm
                 ? "Produto excluído: esta entrada vai trazê-lo de volta ao inventário."
+                : encontrado && encontrado.codigo !== codigo.trim()
+                ? <>Código vinculado a <strong>{encontrado.codigo}</strong> · saldo atual <strong>{encontrado.estoque} un.</strong></>
                 : encontrado
                 ? <>Cadastrado · saldo atual <strong>{encontrado.estoque} un.</strong></>
                 : codigo.trim()

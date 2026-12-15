@@ -17,6 +17,14 @@ export function criarDescritorHistorico(cartuchos: Cartucho[]) {
   };
 }
 
+/** Acha o produto pelo código principal ou por um código de barras vinculado a ele. */
+export function encontrarProduto(cartuchos: Cartucho[], codigo: string): Cartucho | undefined {
+  const valor = codigo.trim();
+  if (!valor) return undefined;
+  return cartuchos.find((item) => item.codigo === valor)
+    ?? cartuchos.find((item) => item.codigosVinculados?.includes(valor));
+}
+
 /** Produtos que aparecem no inventário e nas listas: os excluídos ficam só no histórico. */
 export function produtosAtivos(cartuchos: Cartucho[]): Cartucho[] {
   return cartuchos.filter((item) => !item.excluidoEm);
@@ -28,6 +36,6 @@ export function gerarCodigoInterno(tipo: TipoSuprimento, cartuchos: Cartucho[]) 
   do {
     const [valor] = crypto.getRandomValues(new Uint32Array(1));
     codigo = `${prefixo}-${String(valor % 1_000_000_000).padStart(9, "0")}`;
-  } while (cartuchos.some((item) => item.codigo === codigo));
+  } while (encontrarProduto(cartuchos, codigo));
   return codigo;
 }
