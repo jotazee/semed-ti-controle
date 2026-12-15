@@ -17,6 +17,11 @@ export function criarDescritorHistorico(cartuchos: Cartucho[]) {
   };
 }
 
+/** Produtos que aparecem no inventário e nas listas: os excluídos ficam só no histórico. */
+export function produtosAtivos(cartuchos: Cartucho[]): Cartucho[] {
+  return cartuchos.filter((item) => !item.excluidoEm);
+}
+
 export function gerarCodigoInterno(tipo: TipoSuprimento, cartuchos: Cartucho[]) {
   let codigo = "";
   const prefixo = tipo === "Toner" ? "TON" : "SUP";

@@ -41,6 +41,7 @@ type CartuchoRow = {
   impressora: string;
   estoque: number;
   ultima_entrada: string;
+  excluido_em?: string | null;
 };
 
 type AjusteCartuchoRow = {
@@ -250,6 +251,10 @@ type Database = {
           p_motivo: string;
           p_data: string;
         };
+        Returns: AjusteCartuchoRow;
+      };
+      excluir_cartucho: {
+        Args: { p_ajuste_id: string; p_codigo: string; p_motivo: string; p_data: string };
         Returns: AjusteCartuchoRow;
       };
       editar_cartucho: {
@@ -599,6 +604,21 @@ export async function editarCartucho(
   return mapAjusteCartucho(data);
 }
 
+/** Exclui o produto do inventário: zera o saldo com um ajuste e mantém o histórico. */
+export async function excluirCartucho(
+  client: SupabaseClient,
+  exclusao: { id: string; data: string; codigo: string; motivo: string },
+): Promise<AjusteCartucho> {
+  const { data, error } = await client.rpc("excluir_cartucho", {
+    p_ajuste_id: exclusao.id,
+    p_codigo: exclusao.codigo,
+    p_motivo: exclusao.motivo,
+    p_data: exclusao.data,
+  });
+  if (error) throw error;
+  return mapAjusteCartucho(data);
+}
+
 export async function salvarPcEscola(client: SupabaseClient, pc: PcEscola): Promise<PcEscola> {
   const { data, error } = await client
     .from("pcs_escolas")
@@ -917,6 +937,7 @@ function mapCartucho(row: CartuchoRow): Cartucho {
     impressora: row.impressora,
     estoque: row.estoque,
     ultimaEntrada: row.ultima_entrada,
+    excluidoEm: row.excluido_em ?? null,
   };
 }
 

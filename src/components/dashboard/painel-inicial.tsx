@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Package, Wrench } from "lucide-react";
 import { estoqueBaixoLimite } from "@/lib/controle-ti/constantes";
 import { parseDataMovimento } from "@/lib/controle-ti/datas";
 import { obterEtapaPc, type EtapaPc } from "@/lib/controle-ti/pcs";
+import { produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { ControleData, TabId } from "@/types/controle-ti";
 
 type PainelInicialProps = {
@@ -12,7 +13,7 @@ type PainelInicialProps = {
 };
 
 export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
-  const estoqueBaixo = dados.cartuchos
+  const estoqueBaixo = produtosAtivos(dados.cartuchos)
     .filter((produto) => produto.estoque <= estoqueBaixoLimite)
     .sort((a, b) => a.estoque - b.estoque);
   const computadores = [

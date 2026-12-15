@@ -4,6 +4,7 @@ import { ArrowLeftRight, Boxes, Cylinder, Printer as PrinterIcon } from "lucide-
 import type { ReactNode } from "react";
 import { useHoje } from "@/hooks/use-hoje";
 import { resumirEstoque } from "@/lib/controle-ti/movimentacoes";
+import { produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { ControleData } from "@/types/controle-ti";
 
 function Indicador({ icone, rotulo, valor, detalhe }: {
@@ -36,7 +37,7 @@ export function ResumoEstoque({ dados }: { dados: ControleData }) {
         icone={<Boxes size={22} />}
         rotulo="Saldo geral em estoque"
         valor={<>{resumo.saldoGeral} <small>unidades</small></>}
-        detalhe={`${dados.cartuchos.length} produtos cadastrados`}
+        detalhe={`${produtosAtivos(dados.cartuchos).length} produtos cadastrados`}
       />
       <Indicador
         icone={<PrinterIcon size={22} />}

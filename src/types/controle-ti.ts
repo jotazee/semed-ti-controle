@@ -22,6 +22,8 @@ export type Cartucho = {
   impressora: string;
   estoque: number;
   ultimaEntrada: string;
+  /** Preenchido quando o produto foi excluído do inventário (o histórico é mantido). */
+  excluidoEm?: string | null;
 };
 
 export type Recibo = {

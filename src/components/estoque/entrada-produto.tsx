@@ -245,7 +245,9 @@ export function EntradaProduto({
               />
             </div>
             <small className="field-hint">
-              {encontrado
+              {encontrado?.excluidoEm
+                ? "Produto excluído: esta entrada vai trazê-lo de volta ao inventário."
+                : encontrado
                 ? <>Cadastrado · saldo atual <strong>{encontrado.estoque} un.</strong></>
                 : codigo.trim()
                   ? "Código novo: preencha os dados do produto."

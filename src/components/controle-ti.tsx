@@ -30,6 +30,7 @@ import { useImpressao } from "@/hooks/use-impressao";
 import { useSessaoTI } from "@/hooks/use-sessao-ti";
 import { useTema } from "@/hooks/use-tema";
 import { mensagemErro } from "@/lib/controle-ti/erros";
+import { produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { DadosAssinatura, SolicitarAssinatura } from "@/lib/controle-ti/sessao";
 import type { Recibo, TabId } from "@/types/controle-ti";
 
@@ -229,7 +230,7 @@ export default function ControleTi() {
         <Activity mode={modoAba("saidas")}>
           <AbaSaidas
             sessao={sessao}
-            cartuchos={dados.cartuchos}
+            cartuchos={produtosAtivos(dados.cartuchos)}
             saidas={dados.saidas}
             unidades={unidades}
             setDados={setDados}

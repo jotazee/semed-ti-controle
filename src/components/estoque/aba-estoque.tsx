@@ -6,7 +6,7 @@ import { EntradaProduto } from "@/components/estoque/entrada-produto";
 import { HistoricoAjustes, HistoricoEntradas } from "@/components/estoque/historicos-estoque";
 import { Inventario } from "@/components/estoque/inventario";
 import { ResumoEstoque } from "@/components/estoque/resumo-estoque";
-import { criarDescritorHistorico } from "@/lib/controle-ti/produtos";
+import { criarDescritorHistorico, produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { HistoricoMovimentacao, Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { ControleData, ModeloProduto } from "@/types/controle-ti";
 
@@ -42,6 +42,7 @@ export function AbaEstoque({
 }: AbaEstoqueProps) {
   const [secaoAtiva, setSecaoAtiva] = useState<SecaoEstoque>("entrada");
   const descreverProdutoHistorico = criarDescritorHistorico(dados.cartuchos);
+  const ativos = produtosAtivos(dados.cartuchos);
 
   return (
     <section className="panel">
@@ -74,7 +75,7 @@ export function AbaEstoque({
       <Activity mode={secaoAtiva === "inventario" ? "visible" : "hidden"}>
         <Inventario
           sessao={sessao}
-          cartuchos={dados.cartuchos}
+          cartuchos={ativos}
           modelosProduto={modelosProduto}
           setDados={setDados}
           setMensagem={setMensagem}
@@ -84,7 +85,7 @@ export function AbaEstoque({
       <Activity mode={secaoAtiva === "correcao" ? "visible" : "hidden"}>
         <AjusteEstoque
           sessao={sessao}
-          cartuchos={dados.cartuchos}
+          cartuchos={ativos}
           setDados={setDados}
           setMensagem={setMensagem}
           setErro={setErro}
