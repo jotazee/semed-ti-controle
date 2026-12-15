@@ -98,6 +98,8 @@ export type AjusteCartucho = RegistroComAutor & {
   estoqueAnterior: number;
   estoqueNovo: number;
   responsavel: string;
+  /** O que mudou nos dados do produto (tipo, modelo, cor) quando a correção veio de "Editar". */
+  alteracoes?: string | null;
 };
 
 export type MesMovimentacoesToner = {

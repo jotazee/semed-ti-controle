@@ -82,7 +82,7 @@ export function HistoricoAjustes({
               <th>Data</th>
               <th>Código</th>
               <th>Produto</th>
-              <th>Quantidade removida</th>
+              <th>Alteração do saldo</th>
               <th>Saldo anterior</th>
               <th>Novo saldo</th>
               <th>Motivo</th>
@@ -97,10 +97,13 @@ export function HistoricoAjustes({
                 <td>{formatarDataMovimento(item.data)}</td>
                 <td>{item.codigo}</td>
                 <td><strong>{descreverProduto(item.codigo, item.modelo)}</strong></td>
-                <td>{item.quantidade} un.</td>
+                <td>{item.quantidade > 0 ? `−${item.quantidade} un.` : item.quantidade < 0 ? `+${-item.quantidade} un.` : "—"}</td>
                 <td>{item.estoqueAnterior} un.</td>
                 <td>{item.estoqueNovo} un.</td>
-                <td>{item.motivo}</td>
+                <td className="wrap-cell">
+                  {item.motivo}
+                  {item.alteracoes && <small className="adjust-changes">{item.alteracoes}</small>}
+                </td>
                 <td>{item.responsavel}</td>
               </tr>
             ))}

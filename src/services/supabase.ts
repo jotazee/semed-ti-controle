@@ -56,6 +56,7 @@ type AjusteCartuchoRow = {
   registrado_por: string | null;
   registrado_por_email: string | null;
   registrado_por_nome: string | null;
+  alteracoes: string | null;
 };
 
 type MesMovimentacoesTonerRow = {
@@ -246,6 +247,19 @@ type Database = {
           p_ajuste_id: string;
           p_codigo: string;
           p_quantidade: number;
+          p_motivo: string;
+          p_data: string;
+        };
+        Returns: AjusteCartuchoRow;
+      };
+      editar_cartucho: {
+        Args: {
+          p_ajuste_id: string;
+          p_codigo: string;
+          p_tipo: string;
+          p_cor: string | null;
+          p_modelo: string;
+          p_estoque_novo: number;
           p_motivo: string;
           p_data: string;
         };
@@ -552,6 +566,34 @@ export async function salvarAjusteCartucho(
     p_quantidade: ajuste.quantidade,
     p_motivo: ajuste.motivo,
     p_data: ajuste.data,
+  });
+  if (error) throw error;
+  return mapAjusteCartucho(data);
+}
+
+/** Corrige tipo, modelo, cor e saldo de um produto; devolve o ajuste registrado no histórico. */
+export async function editarCartucho(
+  client: SupabaseClient,
+  edicao: {
+    id: string;
+    data: string;
+    codigo: string;
+    tipo: TipoSuprimento;
+    cor: CorProduto | null;
+    modelo: string;
+    estoqueNovo: number;
+    motivo: string;
+  },
+): Promise<AjusteCartucho> {
+  const { data, error } = await client.rpc("editar_cartucho", {
+    p_ajuste_id: edicao.id,
+    p_codigo: edicao.codigo,
+    p_tipo: edicao.tipo,
+    p_cor: edicao.cor,
+    p_modelo: edicao.modelo,
+    p_estoque_novo: edicao.estoqueNovo,
+    p_motivo: edicao.motivo,
+    p_data: edicao.data,
   });
   if (error) throw error;
   return mapAjusteCartucho(data);
@@ -907,6 +949,7 @@ function mapAjusteCartucho(row: AjusteCartuchoRow): AjusteCartucho {
     registradoPor: row.registrado_por,
     registradoPorEmail: row.registrado_por_email,
     registradoPorNome: row.registrado_por_nome,
+    alteracoes: row.alteracoes,
   };
 }
 

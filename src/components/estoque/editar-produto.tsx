@@ -1,0 +1,233 @@
+"use client";
+
+import { Check, X } from "lucide-react";
+import { useState } from "react";
+import type { FormEvent } from "react";
+import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
+import { mensagemErro } from "@/lib/controle-ti/erros";
+import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
+import { editarCartucho } from "@/services/supabase";
+import type { AjusteCartucho, Cartucho, CorProduto, ModeloProduto, TipoSuprimento } from "@/types/controle-ti";
+
+type EditarProdutoProps = {
+  sessao: SessaoTI;
+  produto: Cartucho;
+  modelosProduto: ModeloProduto[];
+  setDados: SetDados;
+  setMensagem: Notificar;
+  onFechar: () => void;
+};
+
+const aceitaCor = (tipo: TipoSuprimento) => tipo === "Toner" || tipo === "Cilindro";
+
+/** Descreve o que mudou nos dados, igual ao registro feito pelo banco. */
+function descreverMudancas(antes: Cartucho, tipo: TipoSuprimento, modelo: string, cor: CorProduto | null) {
+  const mudancas: string[] = [];
+  if (antes.tipo !== tipo) mudancas.push(`Tipo: ${antes.tipo} → ${tipo}`);
+  if (antes.modelo !== modelo) mudancas.push(`Modelo: ${antes.modelo} → ${modelo}`);
+  if (antes.cor !== cor) mudancas.push(`Cor: ${antes.cor ?? "sem cor"} → ${cor ?? "sem cor"}`);
+  return mudancas;
+}
+
+/**
+ * Janela "Editar produto" do Inventário: corrige tipo, modelo, cor e o saldo (para mais
+ * ou para menos). O motivo é obrigatório e a edição entra no histórico de ajustes.
+ */
+export function EditarProduto({ sessao, produto, modelosProduto, setDados, setMensagem, onFechar }: EditarProdutoProps) {
+  const [tipo, setTipo] = useState<TipoSuprimento>(produto.tipo);
+  const [modelo, setModelo] = useState(produto.modelo);
+  const [cor, setCor] = useState<CorProduto | "">(produto.cor ?? "");
+  const [saldo, setSaldo] = useState(String(produto.estoque));
+  const [motivo, setMotivo] = useState("");
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState("");
+
+  const saldoNumero = Number(saldo);
+  const saldoValido = saldo.trim() !== "" && Number.isInteger(saldoNumero) && saldoNumero >= 0;
+  const diferenca = saldoValido ? saldoNumero - produto.estoque : 0;
+  const sugestoesModelo = Array.from(new Set(
+    modelosProduto.filter((item) => item.tipo === tipo).map((item) => item.nome),
+  )).sort((a, b) => a.localeCompare(b, "pt-BR"));
+
+  async function salvar(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (salvando) return;
+
+    const modeloFinal = modelo.trim();
+    const corFinal = aceitaCor(tipo) ? (cor || null) : null;
+    const motivoFinal = motivo.trim();
+    if (!modeloFinal) {
+      setErro("Informe o nome ou modelo do produto.");
+      return;
+    }
+    if (!saldoValido) {
+      setErro("Informe o saldo correto: um número inteiro, zero ou maior.");
+      return;
+    }
+    const mudancas = descreverMudancas(produto, tipo, modeloFinal, corFinal);
+    if (mudancas.length === 0 && saldoNumero === produto.estoque) {
+      setErro("Nenhuma alteração para salvar.");
+      return;
+    }
+    if (!motivoFinal) {
+      setErro("Informe o motivo da correção.");
+      return;
+    }
+
+    const edicao = {
+      id: crypto.randomUUID(),
+      data: new Date().toISOString(),
+      codigo: produto.codigo,
+      tipo,
+      cor: corFinal,
+      modelo: modeloFinal,
+      estoqueNovo: saldoNumero,
+      motivo: motivoFinal,
+    };
+
+    setSalvando(true);
+    setErro("");
+    try {
+      const ajuste: AjusteCartucho = sessao.client
+        ? await editarCartucho(sessao.client, edicao)
+        : {
+            id: edicao.id,
+            data: edicao.data,
+            codigo: edicao.codigo,
+            modelo: modeloFinal,
+            quantidade: produto.estoque - saldoNumero,
+            motivo: motivoFinal,
+            estoqueAnterior: produto.estoque,
+            estoqueNovo: saldoNumero,
+            responsavel: sessao.modo === "demo"
+              ? "Demonstração"
+              : (sessao.perfil?.nome ?? sessao.usuario?.email ?? "Modo local"),
+            registradoPor: sessao.usuario?.id ?? null,
+            registradoPorEmail: sessao.usuario?.email ?? null,
+            registradoPorNome: sessao.modo === "demo" ? "Demonstração" : (sessao.perfil?.nome ?? "Modo local"),
+            alteracoes: mudancas.join("; ") || null,
+          };
+
+      setDados((atual) => ({
+        ...atual,
+        cartuchos: atual.cartuchos.map((item) =>
+          item.codigo === produto.codigo
+            ? { ...item, tipo, cor: corFinal, modelo: modeloFinal, estoque: ajuste.estoqueNovo }
+            : item,
+        ),
+        ajustes: [ajuste, ...atual.ajustes].sort((a, b) => b.data.localeCompare(a.data)),
+      }));
+      setMensagem(
+        `Produto ${produto.codigo} corrigido.${ajuste.estoqueAnterior !== ajuste.estoqueNovo
+          ? ` Saldo de ${ajuste.estoqueAnterior} para ${ajuste.estoqueNovo} unidades.`
+          : ""}${sessao.modo === "demo" ? " Alteração temporária da demonstração." : ""}`,
+      );
+      onFechar();
+    } catch (saveError) {
+      setErro(mensagemErro(saveError, "Não foi possível salvar a correção."));
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="editarProdutoTitulo">
+      <form className="modal" onSubmit={(event) => void salvar(event)}>
+        <div className="modal-header">
+          <div>
+            <span className="eyebrow">Código {produto.codigo}</span>
+            <h2 id="editarProdutoTitulo">Editar produto</h2>
+          </div>
+          <button className="icon-button" type="button" onClick={onFechar} aria-label="Fechar" disabled={salvando}>
+            <X size={18} />
+          </button>
+        </div>
+        <p className="admin-help">
+          Corrija os dados ou o saldo de um item lançado errado. A correção fica no histórico de ajustes,
+          com o motivo, quem fez e o saldo antes e depois.
+        </p>
+        <div className="form-grid modal-fields">
+          <div className="field">
+            <label htmlFor="editarTipo">Tipo de produto</label>
+            <select
+              id="editarTipo"
+              value={tipo}
+              onChange={(event) => setTipo(event.target.value as TipoSuprimento)}
+              disabled={salvando}
+            >
+              {tiposSuprimento.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="editarCor">Cor</label>
+            <select
+              id="editarCor"
+              value={aceitaCor(tipo) ? cor : ""}
+              onChange={(event) => setCor(event.target.value as CorProduto | "")}
+              disabled={salvando || !aceitaCor(tipo)}
+            >
+              <option value="">{aceitaCor(tipo) ? "Não informada" : "Não se aplica"}</option>
+              {coresProduto.map((item) => <option key={item} value={item}>{item}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="editarModelo">Nome / modelo</label>
+            <input
+              id="editarModelo"
+              list="editarModeloSugestoes"
+              value={modelo}
+              onChange={(event) => setModelo(event.target.value)}
+              autoComplete="off"
+              required
+              disabled={salvando}
+            />
+            <datalist id="editarModeloSugestoes">
+              {sugestoesModelo.map((item) => <option key={item} value={item} />)}
+            </datalist>
+          </div>
+          <div className="field">
+            <label htmlFor="editarSaldo">Saldo correto</label>
+            <input
+              id="editarSaldo"
+              type="number"
+              min={0}
+              step={1}
+              value={saldo}
+              onChange={(event) => setSaldo(event.target.value)}
+              required
+              disabled={salvando}
+            />
+            <span className="field-hint">
+              Atual: {produto.estoque} un.
+              {saldoValido && diferenca !== 0 && (
+                <> · {diferenca > 0 ? `adiciona ${diferenca}` : `remove ${-diferenca}`} un.</>
+              )}
+            </span>
+          </div>
+        </div>
+        <div className="field">
+          <label htmlFor="editarMotivo">Motivo da correção</label>
+          <input
+            id="editarMotivo"
+            value={motivo}
+            onChange={(event) => setMotivo(event.target.value)}
+            placeholder="Ex.: quantidade digitada errada na entrada"
+            maxLength={300}
+            required
+            autoFocus
+            disabled={salvando}
+          />
+        </div>
+        {erro && <p className="admin-error" role="alert">{erro}</p>}
+        <div className="modal-actions">
+          <button className="button secondary" type="button" onClick={onFechar} disabled={salvando}>
+            Cancelar
+          </button>
+          <button className="button success" type="submit" disabled={salvando}>
+            <Check size={16} />{salvando ? "Salvando..." : "Salvar correção"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

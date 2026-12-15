@@ -520,6 +520,7 @@ th { background: var(--table-heading); color: var(--heading); font-size: 12px; }
 .qty-negative { color: #c2410c; font-weight: 800; }
 .code-cell { color: var(--muted); font-size: 12px; }
 td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
+.adjust-changes { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .table-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 .table-legend .status-badge:not(:first-child) { margin-left: 10px; }
 .modal-stack { display: grid; gap: 14px; margin-bottom: 4px; }

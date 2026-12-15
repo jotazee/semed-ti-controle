@@ -72,7 +72,13 @@ export function AbaEstoque({
       </Activity>
 
       <Activity mode={secaoAtiva === "inventario" ? "visible" : "hidden"}>
-        <Inventario cartuchos={dados.cartuchos} />
+        <Inventario
+          sessao={sessao}
+          cartuchos={dados.cartuchos}
+          modelosProduto={modelosProduto}
+          setDados={setDados}
+          setMensagem={setMensagem}
+        />
       </Activity>
 
       <Activity mode={secaoAtiva === "correcao" ? "visible" : "hidden"}>

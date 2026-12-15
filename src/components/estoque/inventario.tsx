@@ -1,11 +1,24 @@
 "use client";
 
+import { Pencil } from "lucide-react";
 import { useState } from "react";
+import { EditarProduto } from "@/components/estoque/editar-produto";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
 import { coresProduto, estoqueBaixoLimite, tiposSuprimento } from "@/lib/controle-ti/constantes";
-import type { Cartucho } from "@/types/controle-ti";
+import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
+import type { Cartucho, ModeloProduto } from "@/types/controle-ti";
 
-export function Inventario({ cartuchos }: { cartuchos: Cartucho[] }) {
+type InventarioProps = {
+  sessao: SessaoTI;
+  cartuchos: Cartucho[];
+  modelosProduto: ModeloProduto[];
+  setDados: SetDados;
+  setMensagem: Notificar;
+};
+
+export function Inventario({ sessao, cartuchos, modelosProduto, setDados, setMensagem }: InventarioProps) {
+  const [editando, setEditando] = useState<string | null>(null);
+  const produtoEditado = cartuchos.find((item) => item.codigo === editando);
   const [filtroBusca, setFiltroBusca] = useState("");
   const [filtroTipo, setFiltroTipo] = useState("");
   const [filtroCor, setFiltroCor] = useState("");
@@ -51,10 +64,10 @@ export function Inventario({ cartuchos }: { cartuchos: Cartucho[] }) {
       </div>
       <TableWrap>
         <table>
-          <thead><tr><th>Código</th><th>Tipo</th><th>Cor</th><th>Produto / modelo</th><th>Saldo</th><th>Última entrada</th></tr></thead>
+          <thead><tr><th>Código</th><th>Tipo</th><th>Cor</th><th>Produto / modelo</th><th>Saldo</th><th>Última entrada</th><th>Ações</th></tr></thead>
           <tbody>
             {cartuchosFiltrados.length === 0 ? (
-              <EmptyRow colSpan={6} text={cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado."} />
+              <EmptyRow colSpan={7} text={cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado."} />
             ) : cartuchosFiltrados.map((item) => (
               <tr key={item.codigo}>
                 <td>{item.codigo}</td><td>{item.tipo}</td><td>{item.cor ?? "—"}</td>
@@ -65,11 +78,32 @@ export function Inventario({ cartuchos }: { cartuchos: Cartucho[] }) {
                   </span>
                 </td>
                 <td>{item.ultimaEntrada}</td>
+                <td>
+                  <button
+                    className="button secondary compact"
+                    type="button"
+                    onClick={() => setEditando(item.codigo)}
+                    aria-label={`Editar o produto ${item.codigo}`}
+                  >
+                    <Pencil size={14} aria-hidden="true" /> Editar
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       </TableWrap>
+      {produtoEditado && (
+        <EditarProduto
+          key={produtoEditado.codigo}
+          sessao={sessao}
+          produto={produtoEditado}
+          modelosProduto={modelosProduto}
+          setDados={setDados}
+          setMensagem={setMensagem}
+          onFechar={() => setEditando(null)}
+        />
+      )}
     </div>
   );
 }
