@@ -31,5 +31,5 @@ export type SolicitarAssinatura = (
 ) => void;
 
 /** Alvos imprimíveis para cada tipo de movimentação do estoque e da distribuição. */
-export type HistoricoMovimentacao = "entradas" | "ajustes" | "historico" | "saidas";
+export type HistoricoMovimentacao = "entradas" | "ajustes" | "saidas";
 export type AlvoImpressao = HistoricoMovimentacao | "fechamento-mensal";

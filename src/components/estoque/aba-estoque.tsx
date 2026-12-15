@@ -5,6 +5,7 @@ import { AjusteEstoque } from "@/components/estoque/ajuste-estoque";
 import { EntradaProduto } from "@/components/estoque/entrada-produto";
 import { HistoricoAjustes, HistoricoEntradas } from "@/components/estoque/historicos-estoque";
 import { Inventario } from "@/components/estoque/inventario";
+import { ResumoEstoque } from "@/components/estoque/resumo-estoque";
 import { criarDescritorHistorico } from "@/lib/controle-ti/produtos";
 import type { HistoricoMovimentacao, Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { ControleData, ModeloProduto } from "@/types/controle-ti";
@@ -86,6 +87,7 @@ export function AbaEstoque({
 
       <Activity mode={secaoAtiva === "historico" ? "visible" : "hidden"}>
         <div className="panel">
+          <ResumoEstoque dados={dados} />
           <HistoricoEntradas
             entradas={dados.entradasCartucho}
             descreverProduto={descreverProdutoHistorico}

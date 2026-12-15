@@ -34,9 +34,7 @@ const modo: ModoOperacao = demoMode
  * incluindo a detecção de dados antigos salvos no navegador para importação.
  */
 export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
-  const [dados, setDados] = useState<ControleData>(() =>
-    modo === "demo" ? criarDadosDemonstracao() : emptyData,
-  );
+  const [dados, setDados] = useState<ControleData>(emptyData);
   const [modelosProduto, setModelosProduto] = useState<ModeloProduto[]>([]);
   const [unidades, setUnidades] = useState<string[]>(unidadesEscolaresPadrao);
   const [usuario, setUsuario] = useState<User | null>(null);

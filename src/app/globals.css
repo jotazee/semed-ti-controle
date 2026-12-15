@@ -640,7 +640,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
   body[data-print-target] * { visibility: hidden !important; }
   body[data-print-target="entradas"] [data-movement-print="entradas"],
   body[data-print-target="ajustes"] [data-movement-print="ajustes"],
-  body[data-print-target="historico"] [data-movement-print="historico"],
   body[data-print-target="saidas"] [data-movement-print="saidas"] {
     display: block !important;
     position: absolute !important;
@@ -657,7 +656,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
   }
   body[data-print-target="entradas"] [data-movement-print="entradas"] *,
   body[data-print-target="ajustes"] [data-movement-print="ajustes"] *,
-  body[data-print-target="historico"] [data-movement-print="historico"] *,
   body[data-print-target="saidas"] [data-movement-print="saidas"] * {
     color: #000 !important;
     visibility: visible !important;
