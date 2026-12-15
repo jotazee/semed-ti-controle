@@ -19,7 +19,8 @@ Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento me
 11. Execute [`supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql`](./supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql) para habilitar o aviso mensal e o fechamento administrativo do histórico de suprimentos. Os registros só são excluídos depois que a pessoa administradora confirma que arquivou o relatório; os saldos atuais são preservados.
 12. Execute [`supabase/migrations/20261210180000_add_toner_delivery_person.sql`](./supabase/migrations/20261210180000_add_toner_delivery_person.sql) para registrar o nome obrigatório do entregador nas novas entradas.
 13. Execute [`supabase/migrations/20261210190000_add_consumable_product_types.sql`](./supabase/migrations/20261210190000_add_consumable_product_types.sql) para classificar os produtos como toner, cilindro, belt, unidade de fusão ou outro, além de registrar a cor dos toners.
-14. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
+14. Execute [`supabase/migrations/20261214120000_add_password_recovery.sql`](./supabase/migrations/20261214120000_add_password_recovery.sql) para habilitar o e-mail de recuperação e os códigos de redefinição de senha (veja [Recuperação de senha](#recuperação-de-senha)).
+15. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
    select id, nome, matricula, status, criada_em
@@ -47,7 +48,7 @@ Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento me
    A pessoa administradora verá a aba **Administração** no sistema. Para aprovar outros pedidos, primeiro crie a conta pelo painel **Authentication > Users** com o e-mail técnico `<matrícula>@<project-ref>.supabase.co`; depois use **Administração > Aprovar**. O sistema associa a conta existente à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
 
    Esse e-mail técnico não recebe mensagens; defina ou redefina a senha no Supabase e não a compartilhe por mensagem. Usuários ativos cadastrados em `usuarios_ti` podem usar o sistema; somente o perfil `admin` acessa as funções administrativas, protegidas também no banco.
-15. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
+16. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
@@ -55,6 +56,24 @@ Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento me
    ```
 
    Não use nem compartilhe uma chave `service_role` ou outra chave secreta no navegador. O acesso às tabelas é limitado por políticas RLS a usuários autenticados. O arquivo `.env.local` não deve ser enviado ao Git.
+
+## Recuperação de senha
+
+Na tela de login, **Esqueci minha senha** envia um código de 6 números para o e-mail de recuperação vinculado à matrícula. O código vale 15 minutos, é aceito uma única vez e é bloqueado após 5 tentativas erradas; cada matrícula pode pedir no máximo 1 código por minuto e 5 por hora. A resposta é a mesma para matrículas cadastradas ou não.
+
+O e-mail de recuperação é informado na solicitação de acesso (e copiado ao aprovar) ou cadastrado pelo próprio usuário no botão **E-mail** do cabeçalho. Quem não tiver e-mail cadastrado precisa pedir a troca de senha ao administrador.
+
+As rotas `/api/recuperar-senha/*` rodam no servidor e precisam destas variáveis, configuradas na Vercel (e em `.env.local` para testar):
+
+```env
+SUPABASE_SECRET_KEY=sua-chave-secreta
+RECUPERACAO_SENHA_SEGREDO=texto-aleatorio-com-32-caracteres-ou-mais
+SMTP_USUARIO=ti@seu-dominio
+SMTP_SENHA=senha-de-app-do-google
+EMAIL_REMETENTE="SEMED TI <ti@seu-dominio>"
+```
+
+A chave secreta dá acesso total ao banco: nunca a coloque em variável `NEXT_PUBLIC_` nem no código. Para gerar o segredo, use por exemplo `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`. O e-mail é enviado por SMTP, por padrão pelo Gmail/Google Workspace (`smtp.gmail.com`, porta 465; use `SMTP_HOST` e `SMTP_PORTA` para outro provedor). Em `SMTP_SENHA` vai uma **senha de app** da conta remetente (Conta Google > Segurança > Verificação em duas etapas > Senhas de app), nunca a senha normal. Para evitar que os códigos caiam no spam, o domínio deve publicar SPF (`v=spf1 include:_spf.google.com ~all`) e DKIM. Em desenvolvimento, sem `SMTP_USUARIO` e `SMTP_SENHA`, o código é exibido no terminal do `npm run dev`.
 
 ## Executar localmente
 
@@ -75,11 +94,15 @@ Para voltar ao modo normal, remova `NEXT_PUBLIC_DEMO_MODE=true` de `.env.local` 
 
 ## Leitura de códigos de barras de suprimentos
 
-Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o produto estiver cadastrado, seus dados e saldo são localizados. Se o código ainda não existir, informe a categoria, o nome/modelo e os dados solicitados; revise a prévia antes de confirmar. Para produtos sem código do fabricante, deixe o campo vazio: o sistema gera automaticamente um código interno `TON-` para toner ou `SUP-` para as demais categorias. A entrada só é gravada após a confirmação.
+Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o produto estiver cadastrado, seus dados são preenchidos automaticamente. Se o código ainda não existir, informe tipo, modelo e cor antes de confirmar a entrada. Para produtos sem código do fabricante, deixe o campo vazio: o sistema gera automaticamente um código interno `TON-` para toner ou `SUP-` para as demais categorias e oferece a etiqueta Code 39 para impressão. A entrada só é gravada após a confirmação.
+
+## Entrada rápida e histórico
+
+A aba **Estoque** traz só o formulário de entrada: bipe o código (o produto cadastrado é preenchido automaticamente), informe a quantidade e o entregador e confirme com o botão ou com **F2**. O último item lançado aparece abaixo do formulário. A aba **Histórico e Saldos** reúne os totais em estoque, o saldo por produto com status (**Crítico** até 1 un., **Alerta** de 2 a 3 un., **Estável** a partir de 4 un.) e o extrato único de entradas, saídas e ajustes, com filtros por tipo e período e impressão.
 
 ## Correção de estoque
 
-Use **Correção de estoque** na aba **Estoque** para remover quantidade lançada a mais sem registrar uma entrega. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
+Use **Ajustar Saldo** na aba **Histórico e Saldos** para remover quantidade lançada a mais sem registrar uma entrega. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
 
 ## Importar dados antigos do navegador
 

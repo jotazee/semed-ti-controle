@@ -35,9 +35,7 @@ const modo: ModoOperacao = demoMode
  * incluindo a detecção de dados antigos salvos no navegador para importação.
  */
 export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
-  const [dados, setDados] = useState<ControleData>(() =>
-    modo === "demo" ? criarDadosDemonstracao() : emptyData,
-  );
+  const [dados, setDados] = useState<ControleData>(emptyData);
   const [modelosToner, setModelosToner] = useState<string[]>(tonerModelsPadrao);
   const [unidades, setUnidades] = useState<string[]>(unidadesEscolaresPadrao);
   const [usuario, setUsuario] = useState<User | null>(null);
@@ -50,6 +48,13 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
   const [candidatoMigracao, setCandidatoMigracao] = useState<ControleData | null>(null);
   const [importando, setImportando] = useState(false);
   const [avisoMigracao, setAvisoMigracao] = useState("");
+
+  // Demonstração: os exemplos usam a data de hoje, que só pode ser lida no navegador.
+  useEffect(() => {
+    if (modo !== "demo") return;
+    const timeout = window.setTimeout(() => setDados(criarDadosDemonstracao()), 0);
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   // Modo local: lê os dados salvos neste navegador.
   useEffect(() => {
@@ -210,6 +215,10 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     setCandidatoMigracao(null);
   }
 
+  function atualizarEmailRecuperacao(email: string) {
+    setPerfil((atual) => (atual ? { ...atual, emailRecuperacao: email } : atual));
+  }
+
   function tentarCarregarNovamente() {
     setErroCarregamentoBanco("");
     setTentativaBanco((tentativa) => tentativa + 1);
@@ -248,5 +257,6 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     importarDados,
     dispensarMigracao,
     tentarCarregarNovamente,
+    atualizarEmailRecuperacao,
   };
 }

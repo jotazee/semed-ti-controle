@@ -1,11 +1,7 @@
 "use client";
 
-import { AjusteEstoque } from "@/components/estoque/ajuste-estoque";
 import { EntradaProduto } from "@/components/estoque/entrada-produto";
-import { HistoricoAjustes, HistoricoEntradas } from "@/components/estoque/historicos-estoque";
-import { Inventario } from "@/components/estoque/inventario";
-import { criarDescritorHistorico } from "@/lib/controle-ti/produtos";
-import type { HistoricoMovimentacao, Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
+import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { ControleData } from "@/types/controle-ti";
 
 type AbaEstoqueProps = {
@@ -16,9 +12,9 @@ type AbaEstoqueProps = {
   setMensagem: Notificar;
   setErro: Notificar;
   onImprimirEtiqueta: () => void;
-  onImprimirHistorico: (tipo: HistoricoMovimentacao) => void;
 };
 
+/** Aba dedicada à entrada rápida; saldos, histórico e ajustes ficam em "Histórico e Saldos". */
 export function AbaEstoque({
   sessao,
   dados,
@@ -27,10 +23,7 @@ export function AbaEstoque({
   setMensagem,
   setErro,
   onImprimirEtiqueta,
-  onImprimirHistorico,
 }: AbaEstoqueProps) {
-  const descreverProdutoHistorico = criarDescritorHistorico(dados.cartuchos);
-
   return (
     <section className="panel">
       <EntradaProduto
@@ -41,24 +34,6 @@ export function AbaEstoque({
         setMensagem={setMensagem}
         setErro={setErro}
         onImprimirEtiqueta={onImprimirEtiqueta}
-      />
-      <Inventario cartuchos={dados.cartuchos} />
-      <AjusteEstoque
-        sessao={sessao}
-        cartuchos={dados.cartuchos}
-        setDados={setDados}
-        setMensagem={setMensagem}
-        setErro={setErro}
-      />
-      <HistoricoEntradas
-        entradas={dados.entradasCartucho}
-        descreverProduto={descreverProdutoHistorico}
-        onImprimir={() => onImprimirHistorico("entradas")}
-      />
-      <HistoricoAjustes
-        ajustes={dados.ajustes}
-        descreverProduto={descreverProdutoHistorico}
-        onImprimir={() => onImprimirHistorico("ajustes")}
       />
     </section>
   );

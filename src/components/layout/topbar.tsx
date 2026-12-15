@@ -1,4 +1,4 @@
-import { LogOut } from "lucide-react";
+import { LogOut, Mail } from "lucide-react";
 import Image from "next/image";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import type { ModoOperacao } from "@/lib/controle-ti/sessao";
@@ -11,6 +11,8 @@ type TopbarProps = {
   onAlternarTema: () => void;
   /** Presente só em desenvolvimento no modo local: abre a prévia da tela de login. */
   onVisualizarLogin?: () => void;
+  /** Abre o cadastro do e-mail que recebe os códigos de recuperação de senha. */
+  onEditarEmail: () => void;
   onSair: () => void;
 };
 
@@ -20,6 +22,7 @@ export function Topbar({
   temaEscuro,
   onAlternarTema,
   onVisualizarLogin,
+  onEditarEmail,
   onSair,
 }: TopbarProps) {
   return (
@@ -59,6 +62,17 @@ export function Topbar({
                 ? `${perfil.nome} · Matrícula ${perfil.matricula}${perfil.papel === "admin" ? " · Administrador" : ""}`
                 : "Usuário"}
             </span>
+            {perfil && (
+              <button
+                className={`button logout-button${perfil.emailRecuperacao ? "" : " email-pendente"}`}
+                type="button"
+                onClick={onEditarEmail}
+                title={perfil.emailRecuperacao ? `E-mail de recuperação: ${perfil.emailRecuperacao}` : undefined}
+              >
+                <Mail size={16} />
+                {perfil.emailRecuperacao ? "E-mail" : "Cadastrar e-mail de recuperação"}
+              </button>
+            )}
             <button className="button logout-button" type="button" onClick={onSair}>
               <LogOut size={16} />Sair
             </button>

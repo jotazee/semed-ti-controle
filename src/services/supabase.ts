@@ -157,12 +157,14 @@ type UsuarioTiRow = {
   nome: string;
   ativo: boolean;
   papel: "admin" | "operador";
+  email_recuperacao: string | null;
 };
 
 type SolicitacaoAcessoTiRow = {
   id: number;
   nome: string;
   matricula: string;
+  email: string | null;
   criada_em: string;
 };
 
@@ -269,8 +271,13 @@ type Database = {
         Args: {
           p_nome: string;
           p_matricula: string;
+          p_email?: string | null;
         };
         Returns: undefined;
+      };
+      definir_email_recuperacao: {
+        Args: { p_email: string };
+        Returns: string;
       };
       listar_solicitacoes_acesso_ti_pendentes: {
         Args: Record<string, never>;
@@ -318,7 +325,7 @@ export async function carregarPerfilTI(
 ): Promise<UsuarioTI | null> {
   const { data, error } = await client
     .from("usuarios_ti")
-    .select("user_id, matricula, nome, papel")
+    .select("user_id, matricula, nome, papel, email_recuperacao")
     .eq("user_id", userId)
     .eq("ativo", true)
     .maybeSingle();
@@ -329,6 +336,7 @@ export async function carregarPerfilTI(
     matricula: data.matricula,
     nome: data.nome,
     papel: data.papel,
+    emailRecuperacao: data.email_recuperacao,
   };
 }
 
@@ -336,12 +344,24 @@ export async function solicitarAcessoTI(
   client: SupabaseClient,
   nome: string,
   matricula: string,
+  email: string,
 ): Promise<void> {
   const { error } = await client.rpc("solicitar_acesso_ti", {
     p_nome: nome,
     p_matricula: matricula,
+    p_email: email,
   });
   if (error) throw error;
+}
+
+/** Cadastra (ou troca) o e-mail que recebe os códigos de recuperação de senha do usuário atual. */
+export async function definirEmailRecuperacao(
+  client: SupabaseClient,
+  email: string,
+): Promise<string> {
+  const { data, error } = await client.rpc("definir_email_recuperacao", { p_email: email });
+  if (error) throw error;
+  return data;
 }
 
 export async function listarSolicitacoesAcessoTIPendentes(
@@ -353,6 +373,7 @@ export async function listarSolicitacoesAcessoTIPendentes(
     id: solicitacao.id,
     nome: solicitacao.nome,
     matricula: solicitacao.matricula,
+    email: solicitacao.email,
     criadaEm: solicitacao.criada_em,
   }));
 }

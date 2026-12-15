@@ -1,4 +1,4 @@
-export type TabId = "cartuchos" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
+export type TabId = "cartuchos" | "historico" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
 
 export type TipoSuprimento =
   | "Toner"
@@ -46,12 +46,15 @@ export type UsuarioTI = {
   matricula: string;
   nome: string;
   papel: "admin" | "operador";
+  /** E-mail real que recebe os códigos de recuperação de senha; null se ainda não cadastrado. */
+  emailRecuperacao: string | null;
 };
 
 export type SolicitacaoAcessoTI = {
   id: number;
   nome: string;
   matricula: string;
+  email: string | null;
   criadaEm: string;
 };
 
