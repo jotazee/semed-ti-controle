@@ -44,7 +44,6 @@ export function EntradaProduto({
   const [tipo, setTipo] = useState<TipoSuprimento>("Toner");
   const [modelo, setModelo] = useState("");
   const [cor, setCor] = useState<CorToner | "">("");
-  const [impressora, setImpressora] = useState("");
   const [quantidade, setQuantidade] = useState(1);
   const [entregador, setEntregador] = useState("");
   const [salvando, setSalvando] = useState(false);
@@ -69,7 +68,6 @@ export function EntradaProduto({
     setTipo("Toner");
     setModelo("");
     setCor("");
-    setImpressora("");
   }
 
   function alterarCodigo(valor: string) {
@@ -81,7 +79,6 @@ export function EntradaProduto({
       setTipo(existente.tipo);
       setModelo(existente.modelo);
       setCor(existente.cor ?? "");
-      setImpressora(existente.impressora);
     } else if (anteriorEraCadastrado) {
       limparProduto();
     }
@@ -107,7 +104,7 @@ export function EntradaProduto({
     const tipoFinal = existente?.tipo ?? tipo;
     const modeloFinal = (existente?.modelo ?? modelo).trim();
     const corFinal = tipoFinal === "Toner" ? (existente?.cor ?? (cor || null)) : null;
-    const impressoraFinal = (existente?.impressora ?? impressora).trim();
+    const impressoraFinal = existente?.impressora ?? "";
     const entregadorFinal = entregador.trim();
 
     if (!modeloFinal) {
@@ -159,7 +156,7 @@ export function EntradaProduto({
             tipo: tipoFinal,
             cor: corFinal,
             modelo: modeloFinal,
-            impressora: impressoraFinal || existente?.impressora || "",
+            impressora: impressoraFinal,
             estoque: (existente?.estoque ?? 0) + quantidade,
             ultimaEntrada: data,
           };
@@ -291,18 +288,7 @@ export function EntradaProduto({
           </div>
         </div>
 
-        <div className="quick-entry-grid quick-entry-row-3">
-          <div className="field">
-            <label htmlFor="cadImpressora">Impressoras compatíveis</label>
-            <input
-              id="cadImpressora"
-              value={impressora}
-              onChange={(event) => setImpressora(event.target.value)}
-              placeholder="Ex.: OKIDATA MC780, HP LaserJet P1102w"
-              autoComplete="off"
-              disabled={salvando || Boolean(encontrado)}
-            />
-          </div>
+        <div className="quick-entry-grid quick-entry-row-2">
           <div className="field">
             <label htmlFor="cadQtd">Quantidade</label>
             <input
@@ -331,7 +317,7 @@ export function EntradaProduto({
 
         <div className="quick-entry-footer">
           <p className="field-hint">
-            Ao bipar um código já cadastrado, o sistema preenche o modelo e as impressoras automaticamente.
+            Ao bipar um código já cadastrado, o sistema preenche o tipo, o modelo e a cor automaticamente.
           </p>
           <button className="button primary" type="submit" disabled={salvando}>
             <Plus size={18} aria-hidden="true" />

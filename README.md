@@ -92,7 +92,7 @@ Para voltar ao modo normal, remova `NEXT_PUBLIC_DEMO_MODE=true` de `.env.local` 
 
 ## Leitura de códigos de barras de toners
 
-Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o toner estiver cadastrado, os dados são localizados; se não estiver, informe modelo e impressoras compatíveis e confira a prévia antes de confirmar a entrada. Para toners sem código do fabricante, **Gerar código interno** cria um identificador `TON-` e uma etiqueta Code 39 para impressão. O cadastro e a movimentação só são gravados após a confirmação.
+Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o toner estiver cadastrado, os dados são localizados; se não estiver, informe tipo, modelo e cor antes de confirmar a entrada. Para toners sem código do fabricante, **Gerar código interno** cria um identificador `TON-` e uma etiqueta Code 39 para impressão. O cadastro e a movimentação só são gravados após a confirmação.
 
 ## Entrada rápida e histórico
 
