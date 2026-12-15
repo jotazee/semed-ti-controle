@@ -3,10 +3,11 @@ import type {
   AjusteCartucho,
   Cartucho,
   ControleData,
-  CorToner,
+  CorProduto,
   EntradaCartucho,
   FechamentoMensalToner,
   MesMovimentacoesToner,
+  ModeloProduto,
   PcEscola,
   PcSede,
   Recibo,
@@ -35,7 +36,7 @@ type Table<Row, Insert> = {
 type CartuchoRow = {
   codigo: string;
   tipo: TipoSuprimento;
-  cor: CorToner | null;
+  cor: CorProduto | null;
   modelo: string;
   impressora: string;
   estoque: number;
@@ -107,6 +108,8 @@ type SaidaRow = {
 type PcEscolaRow = {
   id: string;
   data_entrada: string;
+  reparo_iniciado_em: string | null;
+  reparo_concluido_em: string | null;
   escola: string;
   patrimonio: string;
   defeito: string;
@@ -124,6 +127,8 @@ type PcEscolaRow = {
 type PcSedeRow = {
   id: string;
   data_entrada: string;
+  reparo_iniciado_em: string | null;
+  reparo_concluido_em: string | null;
   setor: string;
   patrimonio: string;
   defeito: string;
@@ -172,9 +177,7 @@ type UnidadeEscolarRow = {
   nome: string;
 };
 
-type ModeloTonerRow = {
-  nome: string;
-};
+type CatalogoProdutoRow = ModeloProduto;
 
 type SaidaInsert = Omit<SaidaRow, "registrado_por" | "registrado_por_email" | "registrado_por_nome">;
 type EntradaCartuchoInsert = Omit<
@@ -190,6 +193,8 @@ type PcEscolaInsert = Omit<
   | "finalizado_por_email"
   | "finalizado_por_nome"
   | "finalizado_em"
+  | "reparo_iniciado_em"
+  | "reparo_concluido_em"
 >;
 type PcSedeInsert = Omit<
   PcSedeRow,
@@ -200,6 +205,8 @@ type PcSedeInsert = Omit<
   | "finalizado_por_email"
   | "finalizado_por_nome"
   | "finalizado_em"
+  | "reparo_iniciado_em"
+  | "reparo_concluido_em"
 >;
 
 type Database = {
@@ -213,7 +220,7 @@ type Database = {
       pcs_sede: Table<PcSedeRow, PcSedeInsert>;
       unidades_escolares: Table<UnidadeEscolarRow, UnidadeEscolarRow>;
       usuarios_ti: Table<UsuarioTiRow, UsuarioTiRow>;
-      modelos_toner: Table<ModeloTonerRow, ModeloTonerRow>;
+      catalogo_produtos: Table<CatalogoProdutoRow, CatalogoProdutoRow>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -226,7 +233,7 @@ type Database = {
           p_ultima_entrada: string;
           p_nome_entregador: string;
           p_tipo: TipoSuprimento;
-          p_cor: CorToner | null;
+          p_cor: CorProduto | null;
         };
         Returns: CartuchoRow;
       };
@@ -503,28 +510,30 @@ export async function carregarUnidadesEscolares(client: SupabaseClient): Promise
   return data.map((unidade) => unidade.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
 
-export async function carregarModelosToner(client: SupabaseClient): Promise<string[]> {
+export async function carregarCatalogoProdutos(client: SupabaseClient): Promise<ModeloProduto[]> {
   const { data, error } = await client
-    .from("modelos_toner")
-    .select("nome")
+    .from("catalogo_produtos")
+    .select("tipo,nome")
+    .order("tipo", { ascending: true })
     .order("nome", { ascending: true });
 
   if (error) throw error;
-  return data.map((modelo) => modelo.nome).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  return data.map((modelo) => ({ tipo: modelo.tipo, nome: modelo.nome }));
 }
 
-export async function salvarModeloToner(
+export async function salvarModeloProduto(
   client: SupabaseClient,
+  tipo: ModeloProduto["tipo"],
   nome: string,
-): Promise<string> {
+): Promise<ModeloProduto> {
   const { data, error } = await client
-    .from("modelos_toner")
-    .insert({ nome })
-    .select("nome")
+    .from("catalogo_produtos")
+    .insert({ tipo, nome })
+    .select("tipo,nome")
     .single();
 
   if (error) throw error;
-  return data.nome;
+  return { tipo: data.tipo, nome: data.nome };
 }
 
 export async function salvarCartucho(
@@ -598,6 +607,74 @@ export async function salvarPcSede(client: SupabaseClient, pc: PcSede): Promise<
   return mapPcSede(data);
 }
 
+export async function iniciarReparoPcEscola(
+  client: SupabaseClient,
+  pc: PcEscola,
+): Promise<PcEscola> {
+  const { data, error } = await client
+    .from("pcs_escolas")
+    .update({ status: "Em Reparo" })
+    .eq("id", pc.id)
+    .eq("status", "Recebido")
+    .is("comprovante", null)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("O status deste computador mudou. Atualize os dados e tente novamente.");
+  return mapPcEscola(data);
+}
+
+export async function iniciarReparoPcSede(
+  client: SupabaseClient,
+  pc: PcSede,
+): Promise<PcSede> {
+  const { data, error } = await client
+    .from("pcs_sede")
+    .update({ status: "Em Reparo" })
+    .eq("id", pc.id)
+    .eq("status", "Recebido")
+    .is("comprovante", null)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("O status deste computador mudou. Atualize os dados e tente novamente.");
+  return mapPcSede(data);
+}
+
+export async function concluirReparoPcEscola(
+  client: SupabaseClient,
+  pc: PcEscola,
+): Promise<PcEscola> {
+  const { data, error } = await client
+    .from("pcs_escolas")
+    .update({ status: "Concluído — aguardando retirada" })
+    .eq("id", pc.id)
+    .in("status", ["Em Reparo", "Em Manutenção"])
+    .is("comprovante", null)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("O status deste computador mudou. Atualize os dados e tente novamente.");
+  return mapPcEscola(data);
+}
+
+export async function concluirReparoPcSede(
+  client: SupabaseClient,
+  pc: PcSede,
+): Promise<PcSede> {
+  const { data, error } = await client
+    .from("pcs_sede")
+    .update({ status: "Concluído — aguardando retirada" })
+    .eq("id", pc.id)
+    .in("status", ["Em Reparo", "Em Manutenção"])
+    .is("comprovante", null)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("O status deste computador mudou. Atualize os dados e tente novamente.");
+  return mapPcSede(data);
+}
+
 export async function salvarSaida(client: SupabaseClient, saida: SaidaCartucho) {
   const { data, error } = await client.rpc("registrar_saida_cartucho", {
     p_codigo: saida.codigo,
@@ -621,37 +698,39 @@ export async function salvarSaida(client: SupabaseClient, saida: SaidaCartucho) 
   return data;
 }
 
-export async function devolverPcEscola(
+export async function registrarSaidaPcEscola(
   client: SupabaseClient,
   pc: PcEscola,
   recibo: Recibo,
 ): Promise<PcEscola> {
   const { data, error } = await client
     .from("pcs_escolas")
-    .update({ status: `Entregue em ${recibo.data}`, comprovante: recibo as Json })
+    .update({ status: "Entregue", comprovante: recibo as Json })
     .eq("id", pc.id)
+    .eq("status", "Concluído — aguardando retirada")
     .is("comprovante", null)
     .select("*")
     .maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("Este computador já foi devolvido por outro usuário.");
+  if (!data) throw new Error("Conclua o reparo antes de registrar a saída do computador.");
   return mapPcEscola(data);
 }
 
-export async function devolverPcSede(
+export async function registrarSaidaPcSede(
   client: SupabaseClient,
   pc: PcSede,
   recibo: Recibo,
 ): Promise<PcSede> {
   const { data, error } = await client
     .from("pcs_sede")
-    .update({ status: `Devolvido em ${recibo.data}`, comprovante: recibo as Json })
+    .update({ status: "Entregue", comprovante: recibo as Json })
     .eq("id", pc.id)
+    .eq("status", "Concluído — aguardando retirada")
     .is("comprovante", null)
     .select("*")
     .maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("Este computador já foi devolvido por outro usuário.");
+  if (!data) throw new Error("Conclua a manutenção antes de registrar a saída do computador.");
   return mapPcSede(data);
 }
 
@@ -785,12 +864,16 @@ export function lerDadosLocais(): ControleData | null {
     pcEscolas: (value.pcEscolas as PcEscola[]).map((item) => ({
       ...item,
       id: String(item.id),
+      reparoIniciadoEm: item.reparoIniciadoEm ?? null,
+      reparoConcluidoEm: item.reparoConcluidoEm ?? null,
       registradoPorNome: item.registradoPorNome ?? null,
       finalizadoPorNome: item.finalizadoPorNome ?? null,
     })),
     pcSede: (value.pcSede as PcSede[]).map((item) => ({
       ...item,
       id: String(item.id),
+      reparoIniciadoEm: item.reparoIniciadoEm ?? null,
+      reparoConcluidoEm: item.reparoConcluidoEm ?? null,
       registradoPorNome: item.registradoPorNome ?? null,
       finalizadoPorNome: item.finalizadoPorNome ?? null,
     })),
@@ -865,6 +948,8 @@ function mapPcEscola(row: PcEscolaRow): PcEscola {
   return {
     id: row.id,
     dataEntrada: row.data_entrada,
+    reparoIniciadoEm: row.reparo_iniciado_em,
+    reparoConcluidoEm: row.reparo_concluido_em,
     escola: row.escola,
     patrimonio: row.patrimonio,
     defeito: row.defeito,
@@ -884,6 +969,8 @@ function mapPcSede(row: PcSedeRow): PcSede {
   return {
     id: row.id,
     dataEntrada: row.data_entrada,
+    reparoIniciadoEm: row.reparo_iniciado_em,
+    reparoConcluidoEm: row.reparo_concluido_em,
     setor: row.setor,
     patrimonio: row.patrimonio,
     defeito: row.defeito,

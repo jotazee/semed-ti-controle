@@ -1,4 +1,4 @@
-import type { ControleData, CorToner, TipoSuprimento } from "@/types/controle-ti";
+import type { ControleData, CorProduto, TipoSuprimento } from "@/types/controle-ti";
 
 export const emptyData: ControleData = {
   cartuchos: [],
@@ -13,8 +13,6 @@ export const localDataStorageKey = "semed_spa_ti";
 export const migrationDismissedKey = "semed_spa_ti_migration_dismissed";
 export const themeStorageKey = "semed_spa_ti_theme";
 
-export const tonerModelsPadrao = ["HP4103", "HP42540", "HP52645", "KYOCERA", "OKI4172", "PANTUM", "RICOH"];
-
 export const tiposSuprimento: TipoSuprimento[] = [
   "Toner",
   "Cilindro",
@@ -23,7 +21,8 @@ export const tiposSuprimento: TipoSuprimento[] = [
   "Outro",
 ];
 
-export const coresToner: CorToner[] = ["Preto", "Ciano", "Magenta", "Amarelo"];
+export const coresProduto: CorProduto[] = ["Preto", "Ciano", "Magenta", "Amarelo"];
+export const estoqueBaixoLimite = 3;
 
 export const unidadesEscolaresPadrao = [
   "E. M. ANTÔNIO RODRIGUES",

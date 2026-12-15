@@ -4,13 +4,23 @@ import { useState } from "react";
 import { PcTable } from "@/components/pcs/pc-table";
 import { agora } from "@/lib/controle-ti/datas";
 import { mensagemErro } from "@/lib/controle-ti/erros";
+import { statusPc } from "@/lib/controle-ti/pcs";
 import type {
   Notificar,
   SessaoTI,
   SetDados,
   SolicitarAssinatura,
 } from "@/lib/controle-ti/sessao";
-import { devolverPcEscola, devolverPcSede, salvarPcEscola, salvarPcSede } from "@/services/supabase";
+import {
+  concluirReparoPcEscola,
+  concluirReparoPcSede,
+  iniciarReparoPcEscola,
+  iniciarReparoPcSede,
+  registrarSaidaPcEscola,
+  registrarSaidaPcSede,
+  salvarPcEscola,
+  salvarPcSede,
+} from "@/services/supabase";
 import type { PcEscola, PcSede, Recibo, RegistroComAutor, RegistroFinalizado } from "@/types/controle-ti";
 
 type AbaPcsProps<Pc> = {
@@ -65,10 +75,12 @@ export function AbaPcsEscolas({
     let registro: PcEscola = {
       id: crypto.randomUUID(),
       dataEntrada: agora(),
+      reparoIniciadoEm: null,
+      reparoConcluidoEm: null,
       escola: nome.trim(),
       patrimonio: patrimonio.trim() || "S/N",
       defeito: defeito.trim(),
-      status: "Em Reparo",
+      status: statusPc.recebido,
       comprovante: null,
       ...autoria(sessao),
     };
@@ -87,29 +99,62 @@ export function AbaPcsEscolas({
     setMensagem("Entrada do computador registrada.");
   }
 
-  function devolver(item: PcEscola | PcSede) {
+  async function iniciarReparo(item: PcEscola | PcSede) {
+    if (!("escola" in item)) return;
+    try {
+      const atualizado = sessao.client
+        ? await iniciarReparoPcEscola(sessao.client, item)
+        : { ...item, status: statusPc.emReparo, reparoIniciadoEm: agora() };
+      setDados((atual) => ({
+        ...atual,
+        pcEscolas: atual.pcEscolas.map((existente) => (existente.id === item.id ? atualizado : existente)),
+      }));
+      setMensagem("Reparo iniciado.");
+    } catch (repairError) {
+      setErro(mensagemErro(repairError, "Não foi possível iniciar o reparo."));
+    }
+  }
+
+  async function concluirReparo(item: PcEscola | PcSede) {
+    if (!("escola" in item)) return;
+    try {
+      const atualizado = sessao.client
+        ? await concluirReparoPcEscola(sessao.client, item)
+        : { ...item, status: statusPc.concluido, reparoConcluidoEm: agora() };
+      setDados((atual) => ({
+        ...atual,
+        pcEscolas: atual.pcEscolas.map((existente) => (existente.id === item.id ? atualizado : existente)),
+      }));
+      setMensagem("Reparo concluído. O computador está aguardando retirada.");
+    } catch (repairError) {
+      setErro(mensagemErro(repairError, "Não foi possível concluir o reparo."));
+    }
+  }
+
+  function registrarSaida(item: PcEscola | PcSede) {
     if (!("escola" in item)) return;
     const pc = item;
     solicitarAssinatura(
-      `Devolução de PC — Escola: ${pc.escola} | Patrimônio: ${pc.patrimonio} | Defeito: ${pc.defeito}`,
+      `Confirmar reparo concluído e saída do PC — Escola: ${pc.escola} | Patrimônio: ${pc.patrimonio} | Defeito: ${pc.defeito}`,
       async ({ recebedor, documento, assinatura }) => {
         const data = agora();
         const recibo: Recibo = {
-          titulo: "COMPROVANTE DE DEVOLUÇÃO DE COMPUTADOR",
+          titulo: "COMPROVANTE DE SAÍDA DE COMPUTADOR REPARADO",
           data,
           linhas: [
             `Data Entrada: ${pc.dataEntrada}`,
             `Escola: ${pc.escola}`,
             `Patrimônio: ${pc.patrimonio}`,
             `Defeito Informado: ${pc.defeito}`,
+            "Reparo: Concluído",
           ],
           recebedor,
           documento,
           assinatura,
         };
         const atualizado: PcEscola = sessao.client
-          ? await devolverPcEscola(sessao.client, pc, recibo)
-          : { ...pc, status: `Entregue em ${data}`, comprovante: recibo, ...finalizacaoLocal(sessao, data) };
+          ? await registrarSaidaPcEscola(sessao.client, pc, recibo)
+          : { ...pc, status: statusPc.entregue, comprovante: recibo, ...finalizacaoLocal(sessao, data) };
         setDados((atual) => ({
           ...atual,
           pcEscolas: atual.pcEscolas.map((existente) => (existente.id === pc.id ? atualizado : existente)),
@@ -130,7 +175,9 @@ export function AbaPcsEscolas({
       setPatrimonio={setPatrimonio}
       setDefeito={setDefeito}
       registrar={registrar}
-      devolver={devolver}
+      iniciarReparo={iniciarReparo}
+      concluirReparo={concluirReparo}
+      registrarSaida={registrarSaida}
       reimprimir={onReimprimir}
     />
   );
@@ -157,10 +204,12 @@ export function AbaPcsSede({
     let registro: PcSede = {
       id: crypto.randomUUID(),
       dataEntrada: agora(),
+      reparoIniciadoEm: null,
+      reparoConcluidoEm: null,
       setor: setor.trim(),
       patrimonio: patrimonio.trim() || "S/N",
       defeito: defeito.trim(),
-      status: "Em Manutenção",
+      status: statusPc.recebido,
       comprovante: null,
       ...autoria(sessao),
     };
@@ -179,29 +228,62 @@ export function AbaPcsSede({
     setMensagem("Chamado do computador registrado.");
   }
 
-  function devolver(item: PcEscola | PcSede) {
+  async function iniciarReparo(item: PcEscola | PcSede) {
+    if (!("setor" in item)) return;
+    try {
+      const atualizado = sessao.client
+        ? await iniciarReparoPcSede(sessao.client, item)
+        : { ...item, status: statusPc.emReparo, reparoIniciadoEm: agora() };
+      setDados((atual) => ({
+        ...atual,
+        pcSede: atual.pcSede.map((existente) => (existente.id === item.id ? atualizado : existente)),
+      }));
+      setMensagem("Manutenção iniciada.");
+    } catch (repairError) {
+      setErro(mensagemErro(repairError, "Não foi possível iniciar a manutenção."));
+    }
+  }
+
+  async function concluirReparo(item: PcEscola | PcSede) {
+    if (!("setor" in item)) return;
+    try {
+      const atualizado = sessao.client
+        ? await concluirReparoPcSede(sessao.client, item)
+        : { ...item, status: statusPc.concluido, reparoConcluidoEm: agora() };
+      setDados((atual) => ({
+        ...atual,
+        pcSede: atual.pcSede.map((existente) => (existente.id === item.id ? atualizado : existente)),
+      }));
+      setMensagem("Manutenção concluída. O computador está aguardando retirada.");
+    } catch (repairError) {
+      setErro(mensagemErro(repairError, "Não foi possível concluir a manutenção."));
+    }
+  }
+
+  function registrarSaida(item: PcEscola | PcSede) {
     if (!("setor" in item)) return;
     const pc = item;
     solicitarAssinatura(
-      `Devolução de PC Locado — Setor: ${pc.setor} | ID: ${pc.patrimonio} | Defeito: ${pc.defeito}`,
+      `Confirmar manutenção concluída e saída do PC — Setor: ${pc.setor} | ID: ${pc.patrimonio} | Defeito: ${pc.defeito}`,
       async ({ recebedor, documento, assinatura }) => {
         const data = agora();
         const recibo: Recibo = {
-          titulo: "DEVOLUÇÃO DE COMPUTADOR LOCADO (SEDE)",
+          titulo: "COMPROVANTE DE SAÍDA DE COMPUTADOR APÓS MANUTENÇÃO",
           data,
           linhas: [
             `Data Entrada: ${pc.dataEntrada}`,
             `Setor da Sede: ${pc.setor}`,
             `Identificação: ${pc.patrimonio}`,
             `Defeito Informado: ${pc.defeito}`,
+            "Manutenção: Concluída",
           ],
           recebedor,
           documento,
           assinatura,
         };
         const atualizado: PcSede = sessao.client
-          ? await devolverPcSede(sessao.client, pc, recibo)
-          : { ...pc, status: `Devolvido em ${data}`, comprovante: recibo, ...finalizacaoLocal(sessao, data) };
+          ? await registrarSaidaPcSede(sessao.client, pc, recibo)
+          : { ...pc, status: statusPc.entregue, comprovante: recibo, ...finalizacaoLocal(sessao, data) };
         setDados((atual) => ({
           ...atual,
           pcSede: atual.pcSede.map((existente) => (existente.id === pc.id ? atualizado : existente)),
@@ -222,7 +304,9 @@ export function AbaPcsSede({
       setPatrimonio={setPatrimonio}
       setDefeito={setDefeito}
       registrar={registrar}
-      devolver={devolver}
+      iniciarReparo={iniciarReparo}
+      concluirReparo={concluirReparo}
+      registrarSaida={registrarSaida}
       reimprimir={onReimprimir}
     />
   );

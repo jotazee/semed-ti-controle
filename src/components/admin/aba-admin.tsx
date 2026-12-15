@@ -1,25 +1,26 @@
 "use client";
 
 import type { Dispatch, SetStateAction } from "react";
-import { CatalogoToner } from "@/components/admin/catalogo-toner";
+import { CatalogoProdutos } from "@/components/admin/catalogo-produtos";
 import { SolicitacoesAcesso } from "@/components/admin/solicitacoes-acesso";
 import type { Notificar, SessaoTI } from "@/lib/controle-ti/sessao";
+import type { ModeloProduto } from "@/types/controle-ti";
 
 type AbaAdminProps = {
   sessao: SessaoTI;
-  modelosToner: string[];
-  setModelosToner: Dispatch<SetStateAction<string[]>>;
+  modelosProduto: ModeloProduto[];
+  setModelosProduto: Dispatch<SetStateAction<ModeloProduto[]>>;
   setMensagem: Notificar;
   setErro: Notificar;
 };
 
-export function AbaAdmin({ sessao, modelosToner, setModelosToner, setMensagem, setErro }: AbaAdminProps) {
+export function AbaAdmin({ sessao, modelosProduto, setModelosProduto, setMensagem, setErro }: AbaAdminProps) {
   return (
     <section className="panel">
-      <CatalogoToner
+      <CatalogoProdutos
         sessao={sessao}
-        modelosToner={modelosToner}
-        setModelosToner={setModelosToner}
+        modelosProduto={modelosProduto}
+        setModelosProduto={setModelosProduto}
         setMensagem={setMensagem}
       />
       <SolicitacoesAcesso sessao={sessao} setMensagem={setMensagem} setErro={setErro} />

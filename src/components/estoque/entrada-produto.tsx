@@ -3,7 +3,7 @@
 import { PackageCheck } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import BarcodeLabel from "@/components/barcode-label";
-import { coresToner, tiposSuprimento, tonerModelsPadrao } from "@/lib/controle-ti/constantes";
+import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
 import { agora } from "@/lib/controle-ti/datas";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import { descreverProduto, gerarCodigoInterno } from "@/lib/controle-ti/produtos";
@@ -11,7 +11,8 @@ import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import { salvarCartucho } from "@/services/supabase";
 import type {
   Cartucho,
-  CorToner,
+  CorProduto,
+  ModeloProduto,
   EntradaCartucho,
   TipoSuprimento,
 } from "@/types/controle-ti";
@@ -19,7 +20,7 @@ import type {
 type EntradaCartuchoPendente = {
   codigo: string;
   tipo: TipoSuprimento;
-  cor: CorToner | null;
+  cor: CorProduto | null;
   modelo: string;
   impressora: string;
   quantidade: number;
@@ -31,7 +32,7 @@ type EntradaCartuchoPendente = {
 type EntradaProdutoProps = {
   sessao: SessaoTI;
   cartuchos: Cartucho[];
-  modelosToner: string[];
+  modelosProduto: ModeloProduto[];
   setDados: SetDados;
   setMensagem: Notificar;
   setErro: Notificar;
@@ -41,7 +42,7 @@ type EntradaProdutoProps = {
 export function EntradaProduto({
   sessao,
   cartuchos,
-  modelosToner,
+  modelosProduto,
   setDados,
   setMensagem,
   setErro,
@@ -49,7 +50,7 @@ export function EntradaProduto({
 }: EntradaProdutoProps) {
   const [cadCodigo, setCadCodigo] = useState("");
   const [cadTipo, setCadTipo] = useState<TipoSuprimento>("Toner");
-  const [cadCor, setCadCor] = useState<CorToner | "">("");
+  const [cadCor, setCadCor] = useState<CorProduto | "">("");
   const [cadModelo, setCadModelo] = useState("");
   const [cadOutroModelo, setCadOutroModelo] = useState("");
   const [cadImpressora, setCadImpressora] = useState("");
@@ -65,10 +66,9 @@ export function EntradaProduto({
     cadCodigoRef.current?.focus();
   }, []);
 
-  const tonerModelsDisponiveis = Array.from(new Set([
-    ...tonerModelsPadrao,
-    ...modelosToner,
-    ...cartuchos.filter((item) => item.tipo === "Toner").map((item) => item.modelo),
+  const modelosDisponiveis = Array.from(new Set([
+    ...modelosProduto.filter((item) => item.tipo === cadTipo).map((item) => item.nome),
+    ...cartuchos.filter((item) => item.tipo === cadTipo).map((item) => item.modelo),
   ]));
   const cartuchoCadEncontrado = cartuchos.find((item) => item.codigo === cadCodigo.trim());
   const camposBloqueados = Boolean(entradaPendente || cartuchoCadEncontrado);
@@ -114,7 +114,8 @@ export function EntradaProduto({
         ? cadModelo === "__outro__" ? cadOutroModelo.trim() : cadModelo.trim()
         : cadOutroModelo.trim()
     );
-    const cor = tipo === "Toner" ? existente?.cor ?? (cadCor || null) : null;
+    const aceitaCor = tipo === "Toner" || tipo === "Cilindro";
+    const cor = aceitaCor ? existente?.cor ?? (cadCor || null) : null;
     const impressora = tipo === "Toner" ? existente?.impressora ?? cadImpressora.trim() : "";
     const entregador = nomeEntregador.trim();
 
@@ -281,7 +282,7 @@ export function EntradaProduto({
                 disabled={camposBloqueados}
               >
                 <option value="">Selecione o modelo</option>
-                {tonerModelsDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                {modelosDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
                 <option value="__outro__">Outro modelo</option>
               </select>
               {cadModelo === "__outro__" && (
@@ -293,18 +294,6 @@ export function EntradaProduto({
                   disabled={camposBloqueados}
                 />
               )}
-            </div>
-            <div className="field">
-              <label htmlFor="cadCor">Cor do toner</label>
-              <select
-                id="cadCor"
-                value={cadCor}
-                onChange={(event) => setCadCor(event.target.value as CorToner | "")}
-                disabled={Boolean(entradaPendente || cartuchoCadEncontrado?.cor)}
-              >
-                <option value="">Não informada</option>
-                {coresToner.map((cor) => <option key={cor} value={cor}>{cor}</option>)}
-              </select>
             </div>
             <div className="field">
               <label htmlFor="cadImpressora">Impressoras compatíveis</label>
@@ -322,12 +311,30 @@ export function EntradaProduto({
             <label htmlFor="cadOutroModelo">Nome / modelo da peça</label>
             <input
               id="cadOutroModelo"
+              list="modelos-produto-disponiveis"
               value={cadOutroModelo}
               onChange={(event) => setCadOutroModelo(event.target.value)}
               placeholder="Ex.: Cilindro para Kyocera P2040"
               disabled={camposBloqueados}
               required
             />
+            <datalist id="modelos-produto-disponiveis">
+              {modelosDisponiveis.map((modelo) => <option key={modelo} value={modelo} />)}
+            </datalist>
+          </div>
+        )}
+        {(cadTipo === "Toner" || cadTipo === "Cilindro") && (
+          <div className="field">
+            <label htmlFor="cadCor">Cor do {cadTipo.toLocaleLowerCase("pt-BR")}</label>
+            <select
+              id="cadCor"
+              value={cadCor}
+              onChange={(event) => setCadCor(event.target.value as CorProduto | "")}
+              disabled={Boolean(entradaPendente || cartuchoCadEncontrado?.cor)}
+            >
+              <option value="">Não informada</option>
+              {coresProduto.map((cor) => <option key={cor} value={cor}>{cor}</option>)}
+            </select>
           </div>
         )}
         <div className="field field-small">
@@ -352,7 +359,7 @@ export function EntradaProduto({
         </p>
       ) : cadCodigo.trim() && !cadCodigoInterno && !entradaPendente ? (
         <p className="field-hint" role="status">
-          Código ainda não cadastrado. Informe o tipo e o nome/modelo do produto; toners também exigem a cor. Após confirmar, novas leituras preencherão esses dados.
+          Código ainda não cadastrado. Informe o tipo e o nome/modelo do produto; toners e cilindros aceitam cor opcional. Após confirmar, novas leituras preencherão esses dados.
         </p>
       ) : null}
       <div className="draft-actions">

@@ -28,5 +28,6 @@ values
   ('KYOCERA'),
   ('OKI4172'),
   ('PANTUM'),
-  ('RICOH')
+  ('RICOH'),
+  ('HP57540')
 on conflict do nothing;

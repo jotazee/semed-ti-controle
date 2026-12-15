@@ -12,13 +12,17 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
 6. Execute [`supabase/migrations/20261210112300_add_ti_access_requests.sql`](./supabase/migrations/20261210112300_add_ti_access_requests.sql) para habilitar pedidos de acesso enviados diretamente ao Supabase. O formulário recebe somente nome e matrícula; não cria conta nem senha e não concede acesso automaticamente.
 7. Execute [`supabase/migrations/20261210114000_add_admin_access_management.sql`](./supabase/migrations/20261210114000_add_admin_access_management.sql) para habilitar o perfil de administrador e as funções protegidas de aprovação.
 8. Execute [`supabase/migrations/20261210123000_grant_ti_data_access.sql`](./supabase/migrations/20261210123000_grant_ti_data_access.sql) para conceder aos usuários autenticados os privilégios SQL necessários às tabelas protegidas por RLS.
-9. Execute [`supabase/migrations/20261210130000_create_toner_models.sql`](./supabase/migrations/20261210130000_create_toner_models.sql) para criar o catálogo compartilhado de modelos de toner. Administradores podem adicionar modelos pela aba **Administração**; os modelos ficam disponíveis nos cadastros, saídas e filtros.
+9. Execute [`supabase/migrations/20261210130000_create_toner_models.sql`](./supabase/migrations/20261210130000_create_toner_models.sql) para criar o catálogo inicial de modelos de toner; a migration 14 transfere esses registros para o catálogo organizado por tipo de produto.
 10. Execute [`supabase/migrations/20261210150000_add_cartucho_stock_adjustments.sql`](./supabase/migrations/20261210150000_add_cartucho_stock_adjustments.sql) para habilitar correções auditáveis de estoque e integrar o histórico de entradas com o controle de acesso por matrícula.
 11. Execute [`supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql`](./supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql) para habilitar o aviso mensal e o fechamento administrativo do histórico de suprimentos. Os registros só são excluídos depois que a pessoa administradora confirma que arquivou o relatório; os saldos atuais são preservados.
 12. Execute [`supabase/migrations/20261210180000_add_toner_delivery_person.sql`](./supabase/migrations/20261210180000_add_toner_delivery_person.sql) para registrar o nome obrigatório do entregador nas novas entradas.
-13. Execute [`supabase/migrations/20261210190000_add_consumable_product_types.sql`](./supabase/migrations/20261210190000_add_consumable_product_types.sql) para classificar os produtos como toner, cilindro, belt, unidade de fusão ou outro, além de registrar a cor dos toners.
+13. Execute [`supabase/migrations/20261210190000_add_consumable_product_types.sql`](./supabase/migrations/20261210190000_add_consumable_product_types.sql) para classificar os produtos como toner, cilindro, belt, unidade de fusão ou outro, além de registrar as cores dos toners.
 14. Execute [`supabase/migrations/20261214120000_add_password_recovery.sql`](./supabase/migrations/20261214120000_add_password_recovery.sql) para habilitar o e-mail de recuperação e os códigos de redefinição de senha (veja [Recuperação de senha](#recuperação-de-senha)).
-15. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
+15. Execute [`supabase/migrations/20261214121500_add_cylinder_colors_and_product_catalog.sql`](./supabase/migrations/20261214121500_add_cylinder_colors_and_product_catalog.sql) para permitir cores em cilindros e criar um catálogo compartilhado de modelos por tipo de produto. A migration importa os modelos já cadastrados de toner.
+16. Execute [`supabase/migrations/20261214123500_seed_default_product_catalog.sql`](./supabase/migrations/20261214123500_seed_default_product_catalog.sql) para centralizar os modelos padrão de toner e cilindro, incluindo o toner OKI MC780 e os cilindros correspondentes a todos os toners do catálogo.
+17. Execute [`supabase/migrations/20261214124100_add_pc_repair_stages.sql`](./supabase/migrations/20261214124100_add_pc_repair_stages.sql) para registrar as datas das etapas de reparo e validar a sequência recebimento, reparo, conclusão e saída.
+18. Execute [`supabase/migrations/20261215120000_drop_legacy_toner_models.sql`](./supabase/migrations/20261215120000_drop_legacy_toner_models.sql) para remover a tabela antiga de modelos de toner depois de copiar seus registros para o catálogo compartilhado.
+19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
    select id, nome, matricula, status, criada_em
@@ -46,7 +50,7 @@ Aplicação para controlar o estoque e a saída de cartuchos, além do recebimen
    A pessoa administradora verá a aba **Administração** no sistema. Para aprovar outros pedidos, primeiro crie a conta pelo painel **Authentication > Users** com o e-mail técnico `<matrícula>@<project-ref>.supabase.co`; depois use **Administração > Aprovar**. O sistema associa a conta existente à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
 
    Esse e-mail técnico não recebe mensagens; defina ou redefina a senha no Supabase e não a compartilhe por mensagem. Usuários ativos cadastrados em `usuarios_ti` podem usar o sistema; somente o perfil `admin` acessa as funções administrativas, protegidas também no banco.
-16. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
+20. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co

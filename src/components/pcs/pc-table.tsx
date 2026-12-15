@@ -1,5 +1,8 @@
+import { useState } from "react";
 import { Building2, Printer, School } from "lucide-react";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
+import { formatarDataMovimento } from "@/lib/controle-ti/datas";
+import { obterEtapaPc } from "@/lib/controle-ti/pcs";
 import type { PcEscola, PcSede, Recibo } from "@/types/controle-ti";
 
 type PcTableProps = {
@@ -12,14 +15,30 @@ type PcTableProps = {
   setPatrimonio: (value: string) => void;
   setDefeito: (value: string) => void;
   registrar: () => void;
-  devolver: (pc: PcEscola | PcSede) => void;
+  iniciarReparo: (pc: PcEscola | PcSede) => void;
+  concluirReparo: (pc: PcEscola | PcSede) => void;
+  registrarSaida: (pc: PcEscola | PcSede) => void;
   reimprimir: (recibo: Recibo) => void;
 };
 
 export function PcTable(props: PcTableProps) {
   const isEscola = props.tipo === "escola";
+  const [filtroTexto, setFiltroTexto] = useState("");
+  const [filtroEtapa, setFiltroEtapa] = useState("");
   // As duas abas de PCs ficam no DOM ao mesmo tempo (uma oculta), então os ids levam o tipo.
   const id = (campo: string) => `pc-${props.tipo}-${campo}`;
+  const busca = filtroTexto.trim().toLocaleLowerCase("pt-BR");
+  const dadosFiltrados = props.dados.filter((pc) => {
+    const nome = "escola" in pc ? pc.escola : pc.setor;
+    const correspondeBusca = !busca || [
+      nome,
+      pc.patrimonio,
+      pc.defeito,
+    ].some((valor) => valor.toLocaleLowerCase("pt-BR").includes(busca));
+    const correspondeEtapa = !filtroEtapa || obterEtapaPc(pc) === filtroEtapa;
+    return correspondeBusca && correspondeEtapa;
+  });
+  const etapas = ["Recebido", "Em reparo", "Concluído", "Entregue"];
 
   return (
     <section className="panel">
@@ -37,14 +56,44 @@ export function PcTable(props: PcTableProps) {
       </div>
 
       <div className="card">
-        <div className="card-heading"><div><span className="eyebrow">Histórico</span><h2>{isEscola ? "Computadores das escolas" : "Computadores locados da sede"}</h2></div></div>
+        <div className="card-heading pc-history-heading">
+          <div><span className="eyebrow">Histórico</span><h2>{isEscola ? "Computadores das escolas" : "Computadores locados da sede"}</h2></div>
+          <div className="pc-filters">
+            <div className="field">
+              <label htmlFor={id("busca")}>
+                Buscar {isEscola ? "escola" : "setor"}, patrimônio ou defeito
+              </label>
+              <input
+                id={id("busca")}
+                value={filtroTexto}
+                onChange={(event) => setFiltroTexto(event.target.value)}
+                placeholder="Digite para buscar"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor={id("etapa")}>Etapa</label>
+              <select id={id("etapa")} value={filtroEtapa} onChange={(event) => setFiltroEtapa(event.target.value)}>
+                <option value="">Todas</option>
+                {etapas.map((etapa) => <option key={etapa} value={etapa}>{etapa}</option>)}
+              </select>
+            </div>
+          </div>
+        </div>
         <TableWrap>
           <table>
-            <thead><tr><th>Entrada</th><th>{isEscola ? "Escola" : "Setor"}</th><th>{isEscola ? "Patrimônio" : "Identificação"}</th><th>Defeito</th><th>Status</th><th>Registrado por</th><th>Finalizado por</th><th>Ação</th></tr></thead>
+            <thead><tr><th>Entrada</th><th>{isEscola ? "Escola" : "Setor"}</th><th>{isEscola ? "Patrimônio" : "Identificação"}</th><th>Defeito</th><th>Status</th><th>Etapas</th><th>Registrado por</th><th>Finalizado por</th><th>Ação</th></tr></thead>
             <tbody>
-              {props.dados.length === 0 ? <EmptyRow colSpan={8} text={isEscola ? "Nenhum computador de escola registrado." : "Nenhum computador locado registrado."} /> : props.dados.map((pc) => {
+              {dadosFiltrados.length === 0 ? <EmptyRow colSpan={9} text={props.dados.length === 0 ? (isEscola ? "Nenhum computador de escola registrado." : "Nenhum computador locado registrado.") : "Nenhum computador encontrado para os filtros selecionados."} /> : dadosFiltrados.map((pc) => {
                 const nome = "escola" in pc ? pc.escola : pc.setor;
                 const comprovante = pc.comprovante;
+                const etapaAtual = obterEtapaPc(pc);
+                const etapaConclusaoRegistrada = etapaAtual === "Concluído" || etapaAtual === "Entregue";
+                const etapasReparo = [
+                  { nome: "Recebido", concluida: true, data: pc.dataEntrada },
+                  { nome: "Em reparo", concluida: etapaAtual !== "Recebido", data: pc.reparoIniciadoEm },
+                  { nome: "Concluído", concluida: etapaConclusaoRegistrada, data: pc.reparoConcluidoEm },
+                  { nome: "Entregue", concluida: etapaAtual === "Entregue", data: pc.finalizadoEm ?? comprovante?.data ?? null },
+                ];
                 return (
                   <tr key={pc.id}>
                     <td>{pc.dataEntrada}</td>
@@ -52,14 +101,48 @@ export function PcTable(props: PcTableProps) {
                     <td>{pc.patrimonio}</td>
                     <td>{pc.defeito}</td>
                     <td><span className={comprovante ? "badge ok" : "badge pending"}>{pc.status}</span></td>
+                    <td>
+                      <details className="repair-history">
+                        <summary>Ver etapas</summary>
+                        <ol>
+                          {etapasReparo.map((etapa) => (
+                            <li key={etapa.nome} className={etapa.concluida ? "repair-stage-done" : ""}>
+                              <strong>{etapa.nome}</strong>
+                              <span>
+                                {etapa.data
+                                  ? formatarDataMovimento(etapa.data)
+                                  : etapa.concluida
+                                    ? "Data não registrada"
+                                    : "Pendente"}
+                              </span>
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    </td>
                     <td>{pc.registradoPorNome ?? "Não registrado"}</td>
                     <td>{comprovante ? pc.finalizadoPorNome ?? "Não registrado" : "—"}</td>
                     <td>
                       {comprovante ? (
                         <button className="icon-button" type="button" onClick={() => props.reimprimir(comprovante)} title="Reimprimir"><Printer size={16} /></button>
-                      ) : (
-                        <button className="button compact success" type="button" onClick={() => props.devolver(pc)}>{isEscola ? "Entregar" : "Devolver"}</button>
-                      )}
+                      ) : etapaAtual === "Recebido" ? (
+                        <button className="button compact secondary" type="button" onClick={() => props.iniciarReparo(pc)}>
+                          Iniciar reparo
+                        </button>
+                      ) : etapaAtual === "Em reparo" ? (
+                        <button className="button compact secondary" type="button" onClick={() => props.concluirReparo(pc)}>
+                          Marcar concluído
+                        </button>
+                      ) : etapaAtual === "Concluído" ? (
+                        <button
+                          className="button compact success"
+                          type="button"
+                          onClick={() => props.registrarSaida(pc)}
+                          title="Confirmar recebimento e registrar a saída"
+                        >
+                          Registrar saída
+                        </button>
+                      ) : null}
                     </td>
                   </tr>
                 );
