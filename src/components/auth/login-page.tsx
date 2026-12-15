@@ -77,7 +77,7 @@ export function LoginPage({
       <section className="login-card" aria-label="Acesso ao Controle do Setor de TI">
         <div className="login-brand-panel">
           <Image
-            src="/login-arte-semed.jpg"
+            src="/login-arte-semed-clara.jpg"
             alt=""
             aria-hidden="true"
             fill
@@ -86,7 +86,7 @@ export function LoginPage({
             className="login-brand-backdrop"
           />
           <Image
-            src="/login-arte-semed.jpg"
+            src="/login-arte-semed-clara.jpg"
             alt="Prefeitura Municipal de São Pedro da Aldeia, Secretaria Municipal de Educação: gestão de equipamentos e controle de estoque, em um só lugar. Acesso exclusivo à equipe autorizada de TI."
             fill
             loading="eager"

@@ -360,7 +360,7 @@ th { background: var(--table-heading); color: var(--heading); font-size: 12px; }
   position: relative;
   min-height: 640px;
   overflow: hidden;
-  background: #0b3fa8;
+  background: #e8eff7;
 }
 .login-brand-backdrop { object-fit: cover; filter: blur(18px) saturate(1.1); transform: scale(1.15); }
 .login-brand-art { object-fit: contain; }
