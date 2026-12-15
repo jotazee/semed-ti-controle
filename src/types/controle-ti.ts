@@ -1,4 +1,4 @@
-export type TabId = "cartuchos" | "historico" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
+export type TabId = "inicio" | "cartuchos" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
 
 export type TipoSuprimento =
   | "Toner"
@@ -7,12 +7,17 @@ export type TipoSuprimento =
   | "Unidade de fusão"
   | "Outro";
 
-export type CorToner = "Preto" | "Ciano" | "Magenta" | "Amarelo";
+export type CorProduto = "Preto" | "Ciano" | "Magenta" | "Amarelo";
+
+export type ModeloProduto = {
+  tipo: TipoSuprimento;
+  nome: string;
+};
 
 export type Cartucho = {
   codigo: string;
   tipo: TipoSuprimento;
-  cor: CorToner | null;
+  cor: CorProduto | null;
   modelo: string;
   impressora: string;
   estoque: number;
@@ -127,6 +132,8 @@ export type FechamentoMensalToner = {
 export type PcEscola = RegistroComAutor & RegistroFinalizado & {
   id: string;
   dataEntrada: string;
+  reparoIniciadoEm: string | null;
+  reparoConcluidoEm: string | null;
   escola: string;
   patrimonio: string;
   defeito: string;
@@ -137,6 +144,8 @@ export type PcEscola = RegistroComAutor & RegistroFinalizado & {
 export type PcSede = RegistroComAutor & RegistroFinalizado & {
   id: string;
   dataEntrada: string;
+  reparoIniciadoEm: string | null;
+  reparoConcluidoEm: string | null;
   setor: string;
   patrimonio: string;
   defeito: string;

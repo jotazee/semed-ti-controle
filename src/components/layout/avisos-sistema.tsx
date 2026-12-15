@@ -9,7 +9,7 @@ export function BannerModo({ modo }: { modo: ModoOperacao }) {
       <div className="demo-notice" role="status">
         <div>
           <strong>Modo de demonstração — nada é gravado.</strong>
-          <p>As abas de estoque, saídas e computadores funcionam para teste. Escaneie esta etiqueta para localizar um produto; alterações ficam só nesta sessão e são descartadas ao recarregar.</p>
+          <p>As abas de estoque, distribuição e computadores funcionam para teste. Escaneie esta etiqueta para localizar um produto; alterações ficam só nesta sessão e são descartadas ao recarregar.</p>
         </div>
         <BarcodeLabel code={demoBarcode} />
       </div>
@@ -45,7 +45,7 @@ export function CartaoMigracao({
         <p>Importe os registros antigos para o banco compartilhado. A importação só será aceita se o banco estiver vazio, e não apagará a cópia local.</p>
         <p className="migration-count">
           {candidato.cartuchos.length} produtos · {candidato.entradasCartucho.length} entradas ·{" "}
-          {candidato.ajustes.length} ajustes · {candidato.saidas.length} saídas ·{" "}
+          {candidato.ajustes.length} ajustes · {candidato.saidas.length} distribuições ·{" "}
           {candidato.pcEscolas.length + candidato.pcSede.length} computadores
         </p>
       </div>

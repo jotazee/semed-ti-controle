@@ -1,30 +1,38 @@
 "use client";
 
-import { CheckCircle2, Plus, Printer, ScanBarcode } from "lucide-react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import type { KeyboardEvent } from "react";
+import { PackageCheck } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import BarcodeLabel from "@/components/barcode-label";
-import { coresToner, tiposSuprimento, tonerModelsPadrao } from "@/lib/controle-ti/constantes";
+import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
 import { agora } from "@/lib/controle-ti/datas";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import { descreverProduto, gerarCodigoInterno } from "@/lib/controle-ti/produtos";
 import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import { salvarCartucho } from "@/services/supabase";
-import type { Cartucho, CorToner, EntradaCartucho, TipoSuprimento } from "@/types/controle-ti";
+import type {
+  Cartucho,
+  CorProduto,
+  ModeloProduto,
+  EntradaCartucho,
+  TipoSuprimento,
+} from "@/types/controle-ti";
 
-type UltimoLancamento = {
+type EntradaCartuchoPendente = {
   codigo: string;
-  descricao: string;
+  tipo: TipoSuprimento;
+  cor: CorProduto | null;
+  modelo: string;
+  impressora: string;
   quantidade: number;
-  entregador: string;
-  hora: string;
+  nomeEntregador: string;
   codigoInterno: boolean;
+  novo: boolean;
 };
 
 type EntradaProdutoProps = {
   sessao: SessaoTI;
   cartuchos: Cartucho[];
-  modelosToner: string[];
+  modelosProduto: ModeloProduto[];
   setDados: SetDados;
   setMensagem: Notificar;
   setErro: Notificar;
@@ -34,101 +42,122 @@ type EntradaProdutoProps = {
 export function EntradaProduto({
   sessao,
   cartuchos,
-  modelosToner,
+  modelosProduto,
   setDados,
   setMensagem,
   setErro,
   onImprimirEtiqueta,
 }: EntradaProdutoProps) {
-  const [codigo, setCodigo] = useState("");
-  const [tipo, setTipo] = useState<TipoSuprimento>("Toner");
-  const [modelo, setModelo] = useState("");
-  const [cor, setCor] = useState<CorToner | "">("");
-  const [quantidade, setQuantidade] = useState(1);
-  const [entregador, setEntregador] = useState("");
-  const [salvando, setSalvando] = useState(false);
-  const [ultimo, setUltimo] = useState<UltimoLancamento | null>(null);
-  const codigoRef = useRef<HTMLInputElement>(null);
-  const tipoRef = useRef<HTMLSelectElement>(null);
-  const quantidadeRef = useRef<HTMLInputElement>(null);
+  const [cadCodigo, setCadCodigo] = useState("");
+  const [cadTipo, setCadTipo] = useState<TipoSuprimento>("Toner");
+  const [cadCor, setCadCor] = useState<CorProduto | "">("");
+  const [cadModelo, setCadModelo] = useState("");
+  const [cadOutroModelo, setCadOutroModelo] = useState("");
+  const [cadQtd, setCadQtd] = useState(1);
+  const [nomeEntregador, setNomeEntregador] = useState("");
+  const [cadCodigoInterno, setCadCodigoInterno] = useState(false);
+  const [entradaPendente, setEntradaPendente] = useState<EntradaCartuchoPendente | null>(null);
+  const [salvandoEntrada, setSalvandoEntrada] = useState(false);
+  const cadCodigoRef = useRef<HTMLInputElement>(null);
 
-  // Foca o leitor ao abrir a aba (o efeito roda de novo quando a aba volta a ficar visível).
+  // Foca o leitor de código ao abrir a aba (o efeito roda de novo quando a aba volta a ficar visível).
   useEffect(() => {
-    codigoRef.current?.focus();
+    cadCodigoRef.current?.focus();
   }, []);
 
-  const encontrado = cartuchos.find((item) => item.codigo === codigo.trim());
-  const ehToner = tipo === "Toner";
-  const sugestoesModelo = Array.from(new Set([
-    ...(ehToner ? [...tonerModelsPadrao, ...modelosToner] : []),
-    ...cartuchos.filter((item) => item.tipo === tipo).map((item) => item.modelo),
-  ])).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const modelosDisponiveis = Array.from(new Set([
+    ...modelosProduto.filter((item) => item.tipo === cadTipo).map((item) => item.nome),
+    ...cartuchos.filter((item) => item.tipo === cadTipo).map((item) => item.modelo),
+  ]));
+  const cartuchoCadEncontrado = cartuchos.find((item) => item.codigo === cadCodigo.trim());
+  const camposBloqueados = Boolean(entradaPendente || cartuchoCadEncontrado);
 
-  function limparProduto() {
-    setTipo("Toner");
-    setModelo("");
-    setCor("");
+  function limparCadastro() {
+    setCadTipo("Toner");
+    setCadCor("");
+    setCadModelo("");
+    setCadOutroModelo("");
   }
 
-  function alterarCodigo(valor: string) {
-    const anteriorEraCadastrado = Boolean(encontrado);
-    setCodigo(valor);
+  function buscarCartuchoCadastro(codigo: string) {
+    const valor = codigo.trim();
+    const existente = cartuchos.find((item) => item.codigo === valor);
+    const codigoAnteriorCadastrado = cartuchos.some((item) => item.codigo === cadCodigo.trim());
+    setCadCodigo(codigo);
+    setEntradaPendente(null);
     setErro("");
-    const existente = cartuchos.find((item) => item.codigo === valor.trim());
+
     if (existente) {
-      setTipo(existente.tipo);
-      setModelo(existente.modelo);
-      setCor(existente.cor ?? "");
-    } else if (anteriorEraCadastrado) {
-      limparProduto();
-    }
-  }
-
-  /** O leitor envia Enter depois do código: em vez de confirmar, leva ao próximo campo útil. */
-  function aoTeclarNoCodigo(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    if (encontrado) {
-      quantidadeRef.current?.focus();
-      quantidadeRef.current?.select();
+      setCadTipo(existente.tipo);
+      setCadCor(existente.cor ?? "");
+      setCadModelo(existente.tipo === "Toner" ? existente.modelo : "");
+      setCadOutroModelo(existente.tipo === "Toner" ? "" : existente.modelo);
+      setCadCodigoInterno(false);
+      setMensagem(`Produto localizado: ${descreverProduto(existente.tipo, existente.cor, existente.modelo)} (saldo: ${existente.estoque}).`);
     } else {
-      tipoRef.current?.focus();
+      if (cadCodigoInterno || codigoAnteriorCadastrado) limparCadastro();
+      setCadCodigoInterno(false);
+      setMensagem("");
     }
   }
 
-  async function confirmar() {
-    if (salvando) return;
-    const codigoInformado = codigo.trim();
-    const codigoFinal = codigoInformado || gerarCodigoInterno(tipo, cartuchos);
-    const existente = cartuchos.find((item) => item.codigo === codigoFinal);
-    const tipoFinal = existente?.tipo ?? tipo;
-    const modeloFinal = (existente?.modelo ?? modelo).trim();
-    const corFinal = tipoFinal === "Toner" ? (existente?.cor ?? (cor || null)) : null;
-    const impressoraFinal = existente?.impressora ?? "";
-    const entregadorFinal = entregador.trim();
+  function prepararEntradaCartucho() {
+    const codigoInformado = cadCodigo.trim();
+    const codigo = codigoInformado || gerarCodigoInterno(cadTipo, cartuchos);
+    const existente = cartuchos.find((item) => item.codigo === codigo);
+    const tipo = existente?.tipo ?? cadTipo;
+    const modelo = existente?.modelo ?? (
+      tipo === "Toner"
+        ? cadModelo === "__outro__" ? cadOutroModelo.trim() : cadModelo.trim()
+        : cadOutroModelo.trim()
+    );
+    const aceitaCor = tipo === "Toner" || tipo === "Cilindro";
+    const cor = aceitaCor ? existente?.cor ?? (cadCor || null) : null;
+    const impressora = existente?.impressora ?? "";
+    const entregador = nomeEntregador.trim();
 
-    if (!modeloFinal) {
-      setErro(ehToner ? "Informe o modelo do toner." : "Informe o nome ou modelo do produto.");
+    if (!modelo || !Number.isInteger(cadQtd) || cadQtd < 1) {
+      setErro("Informe o produto e uma quantidade inicial maior que zero.");
       return;
     }
-    if (!Number.isInteger(quantidade) || quantidade < 1) {
-      setErro("Informe uma quantidade inteira maior que zero.");
-      return;
-    }
-    if (!entregadorFinal) {
+    if (!entregador) {
       setErro("Informe o nome do entregador.");
       return;
     }
+
+    if (!codigoInformado) {
+      setCadCodigo(codigo);
+      setCadCodigoInterno(true);
+    }
+
+    setErro("");
+    setEntradaPendente({
+      codigo,
+      tipo,
+      cor,
+      modelo,
+      impressora,
+      quantidade: cadQtd,
+      nomeEntregador: entregador,
+      codigoInterno: cadCodigoInterno || !codigoInformado,
+      novo: !existente,
+    });
+    setMensagem("Prévia pronta. Nada foi gravado; revise antes de confirmar.");
+  }
+
+  async function confirmarEntradaCartucho() {
+    const pendente = entradaPendente;
+    if (!pendente || salvandoEntrada) return;
 
     const data = agora();
     const movimento: EntradaCartucho = {
       id: crypto.randomUUID(),
       data,
-      codigo: codigoFinal,
-      modelo: modeloFinal,
-      impressora: impressoraFinal,
-      quantidade,
-      nomeEntregador: entregadorFinal,
+      codigo: pendente.codigo,
+      modelo: pendente.modelo,
+      impressora: pendente.impressora,
+      quantidade: pendente.quantidade,
+      nomeEntregador: pendente.nomeEntregador,
       registradoPor: sessao.usuario?.id ?? null,
       registradoPorEmail: sessao.usuario?.email ?? null,
       registradoPorNome: sessao.modo === "demo"
@@ -138,216 +167,223 @@ export function EntradaProduto({
           : (sessao.perfil?.nome ?? null),
     };
 
-    setSalvando(true);
+    setSalvandoEntrada(true);
     setErro("");
     try {
-      const produto: Cartucho = sessao.client
-        ? await salvarCartucho(sessao.client, {
-            codigo: codigoFinal,
-            tipo: tipoFinal,
-            cor: corFinal,
-            modelo: modeloFinal,
-            impressora: impressoraFinal,
-            estoque: 0,
-            ultimaEntrada: data,
-          }, quantidade, entregadorFinal)
-        : {
-            codigo: codigoFinal,
-            tipo: tipoFinal,
-            cor: corFinal,
-            modelo: modeloFinal,
-            impressora: impressoraFinal,
-            estoque: (existente?.estoque ?? 0) + quantidade,
-            ultimaEntrada: data,
-          };
+      let entrada: Cartucho;
+      if (sessao.client) {
+        entrada = await salvarCartucho(sessao.client, {
+          codigo: pendente.codigo,
+          tipo: pendente.tipo,
+          cor: pendente.cor,
+          modelo: pendente.modelo,
+          impressora: pendente.impressora,
+          estoque: 0,
+          ultimaEntrada: data,
+        }, pendente.quantidade, pendente.nomeEntregador);
+      } else {
+        const existente = cartuchos.find((item) => item.codigo === pendente.codigo);
+        entrada = {
+          codigo: pendente.codigo,
+          tipo: existente?.tipo ?? pendente.tipo,
+          cor: existente?.cor ?? pendente.cor,
+          modelo: pendente.modelo,
+          impressora: pendente.impressora || existente?.impressora || "",
+          estoque: (existente?.estoque ?? 0) + pendente.quantidade,
+          ultimaEntrada: agora(),
+        };
+      }
 
       setDados((atual) => ({
         ...atual,
         cartuchos: [
-          ...atual.cartuchos.filter((item) => item.codigo !== produto.codigo),
-          produto,
+          ...atual.cartuchos.filter((item) => item.codigo !== entrada.codigo),
+          entrada,
         ].sort((a, b) => a.codigo.localeCompare(b.codigo)),
-        entradasCartucho: [movimento, ...atual.entradasCartucho],
+        entradasCartucho: [movimento, ...atual.entradasCartucho].sort(
+          (a, b) => b.data.localeCompare(a.data),
+        ),
       }));
-      setUltimo({
-        codigo: codigoFinal,
-        descricao: descreverProduto(tipoFinal, corFinal, modeloFinal),
-        quantidade,
-        entregador: entregadorFinal,
-        hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }),
-        codigoInterno: !codigoInformado,
-      });
-      setCodigo("");
-      limparProduto();
-      setQuantidade(1);
-      // O entregador costuma trazer vários itens: o nome fica para o próximo lançamento.
-      window.requestAnimationFrame(() => codigoRef.current?.focus());
-      if (sessao.modo === "demo") setMensagem("Entrada simulada nesta sessão; nada foi salvo.");
+      setEntradaPendente(null);
+      setCadCodigo("");
+      limparCadastro();
+      setCadCodigoInterno(false);
+      setCadQtd(1);
+      setNomeEntregador("");
+      window.requestAnimationFrame(() => cadCodigoRef.current?.focus());
+      setMensagem(
+        sessao.modo === "demo"
+          ? "Entrada simulada nesta sessão; nenhum dado foi salvo."
+          : sessao.modo === "local"
+            ? "Entrada registrada no modo local."
+            : "Entrada registrada no estoque.",
+      );
     } catch (saveError) {
       setErro(mensagemErro(saveError, "Não foi possível salvar a entrada."));
     } finally {
-      setSalvando(false);
+      setSalvandoEntrada(false);
     }
   }
 
-  // Atalho F2: confirma a entrada de qualquer campo. Só fica ativo com a aba visível.
-  const confirmarPorAtalho = useEffectEvent(() => {
-    void confirmar();
-  });
-  useEffect(() => {
-    function aoTeclar(event: globalThis.KeyboardEvent) {
-      if (event.key !== "F2" || document.querySelector(".modal-backdrop")) return;
-      event.preventDefault();
-      confirmarPorAtalho();
-    }
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, []);
+  const demo = sessao.modo === "demo";
 
   return (
-    <div className="quick-entry">
-      <header className="page-header centered">
-        <h2>Cadastrar Produto ou Registrar Entrada de Suprimentos</h2>
-        <p>Bipe o código de barras para lançar um item já cadastrado ou preencha os dados para cadastrar um produto novo.</p>
-      </header>
-
-      <form
-        className="card quick-entry-card"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void confirmar();
-        }}
-      >
-        <div className="quick-entry-grid quick-entry-row-4">
-          <div className="field">
-            <label htmlFor="cadCodigo">Código de barras / código interno</label>
-            <div className="input-with-icon">
-              <ScanBarcode size={18} aria-hidden="true" />
-              <input
-                id="cadCodigo"
-                ref={codigoRef}
-                value={codigo}
-                onChange={(event) => alterarCodigo(event.target.value)}
-                onKeyDown={aoTeclarNoCodigo}
-                onFocus={(event) => event.currentTarget.select()}
-                placeholder="Bipe ou digite o código"
-                autoComplete="off"
-                disabled={salvando}
-              />
+    <div className="card">
+      <div className="card-heading">
+        <div>
+          <span className="eyebrow">Entradas</span>
+          <h2>Cadastrar produto ou registrar entrada</h2>
+        </div>
+        <PackageCheck size={24} />
+      </div>
+      <div className="form-grid">
+        <div className="field">
+          <label htmlFor="cadCodigo">Código de barras / código interno</label>
+          <input
+            id="cadCodigo"
+            ref={cadCodigoRef}
+            value={cadCodigo}
+            onChange={(event) => buscarCartuchoCadastro(event.target.value)}
+            onFocus={(event) => event.currentTarget.select()}
+            placeholder="Bipe o produto ou digite o código"
+            autoComplete="off"
+            disabled={Boolean(entradaPendente)}
+          />
+          {cadCodigoInterno && <small className="field-hint">Código interno Code 39 — ainda não salvo.</small>}
+        </div>
+        <div className="field">
+          <label htmlFor="cadTipo">Tipo de produto</label>
+          <select
+            id="cadTipo"
+            value={cadTipo}
+            onChange={(event) => {
+              setCadTipo(event.target.value as TipoSuprimento);
+              setCadCor("");
+              setCadModelo("");
+              setCadOutroModelo("");
+            }}
+            disabled={camposBloqueados}
+          >
+            {tiposSuprimento.map((tipo) => <option key={tipo} value={tipo}>{tipo}</option>)}
+          </select>
+        </div>
+        {cadTipo === "Toner" ? (
+          <>
+            <div className="field">
+              <label htmlFor="cadModelo">Modelo do toner</label>
+              <select
+                id="cadModelo"
+                value={cadModelo}
+                onChange={(event) => setCadModelo(event.target.value)}
+                disabled={camposBloqueados}
+              >
+                <option value="">Selecione o modelo</option>
+                {modelosDisponiveis.map((modelo) => <option key={modelo} value={modelo}>{modelo}</option>)}
+                <option value="__outro__">Outro modelo</option>
+              </select>
+              {cadModelo === "__outro__" && (
+                <input
+                  id="cadOutroModelo"
+                  value={cadOutroModelo}
+                  onChange={(event) => setCadOutroModelo(event.target.value)}
+                  placeholder="Digite o modelo do toner"
+                  disabled={camposBloqueados}
+                />
+              )}
             </div>
-            <small className="field-hint">
-              {encontrado
-                ? <>Cadastrado · saldo atual <strong>{encontrado.estoque} un.</strong></>
-                : codigo.trim()
-                  ? "Código novo: preencha os dados do produto."
-                  : "Vazio: o sistema gera um código interno."}
-            </small>
-          </div>
+          </>
+        ) : (
           <div className="field">
-            <label htmlFor="cadTipo">Tipo de produto</label>
-            <select
-              id="cadTipo"
-              ref={tipoRef}
-              value={tipo}
-              onChange={(event) => {
-                setTipo(event.target.value as TipoSuprimento);
-                setModelo("");
-                setCor("");
-              }}
-              disabled={salvando || Boolean(encontrado)}
-            >
-              {tiposSuprimento.map((item) => <option key={item} value={item}>{item}</option>)}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="cadModelo">{ehToner ? "Modelo do toner" : "Nome / modelo do produto"}</label>
+            <label htmlFor="cadOutroModelo">Nome / modelo da peça</label>
             <input
-              id="cadModelo"
-              list="cadModeloSugestoes"
-              value={modelo}
-              onChange={(event) => setModelo(event.target.value)}
-              placeholder={ehToner ? "Ex.: HP CE285A" : "Ex.: OKIDATA MC780 Preto"}
-              autoComplete="off"
-              disabled={salvando || Boolean(encontrado)}
+              id="cadOutroModelo"
+              list="modelos-produto-disponiveis"
+              value={cadOutroModelo}
+              onChange={(event) => setCadOutroModelo(event.target.value)}
+              placeholder="Ex.: Cilindro para Kyocera P2040"
+              disabled={camposBloqueados}
+              required
             />
-            <datalist id="cadModeloSugestoes">
-              {sugestoesModelo.map((item) => <option key={item} value={item} />)}
+            <datalist id="modelos-produto-disponiveis">
+              {modelosDisponiveis.map((modelo) => <option key={modelo} value={modelo} />)}
             </datalist>
           </div>
+        )}
+        {(cadTipo === "Toner" || cadTipo === "Cilindro") && (
           <div className="field">
-            <label htmlFor="cadCor">Cor do toner</label>
+            <label htmlFor="cadCor">Cor do {cadTipo.toLocaleLowerCase("pt-BR")}</label>
             <select
               id="cadCor"
-              value={ehToner ? cor : ""}
-              onChange={(event) => setCor(event.target.value as CorToner | "")}
-              disabled={salvando || !ehToner || Boolean(encontrado)}
+              value={cadCor}
+              onChange={(event) => setCadCor(event.target.value as CorProduto | "")}
+              disabled={Boolean(entradaPendente || cartuchoCadEncontrado?.cor)}
             >
-              <option value="">{ehToner ? "Não informada" : "Não se aplica"}</option>
-              {coresToner.map((item) => <option key={item} value={item}>{item}</option>)}
+              <option value="">Não informada</option>
+              {coresProduto.map((cor) => <option key={cor} value={cor}>{cor}</option>)}
             </select>
           </div>
+        )}
+        <div className="field field-small">
+          <label htmlFor="cadQtd">Quantidade</label>
+          <input id="cadQtd" type="number" min={1} value={cadQtd} onChange={(e) => setCadQtd(Number(e.target.value))} disabled={Boolean(entradaPendente)} />
         </div>
-
-        <div className="quick-entry-grid quick-entry-row-2">
-          <div className="field">
-            <label htmlFor="cadQtd">Quantidade</label>
-            <input
-              id="cadQtd"
-              ref={quantidadeRef}
-              type="number"
-              min={1}
-              step={1}
-              value={quantidade}
-              onChange={(event) => setQuantidade(Number(event.target.value))}
-              disabled={salvando}
-            />
+        <div className="field">
+          <label htmlFor="nomeEntregador">Nome do entregador</label>
+          <input
+            id="nomeEntregador"
+            value={nomeEntregador}
+            onChange={(event) => setNomeEntregador(event.target.value)}
+            placeholder="Quem entregou os materiais"
+            disabled={Boolean(entradaPendente)}
+            required
+          />
+        </div>
+      </div>
+      {cartuchoCadEncontrado ? (
+        <p className="field-hint" role="status">
+          Produto localizado: <strong>{descreverProduto(cartuchoCadEncontrado.tipo, cartuchoCadEncontrado.cor, cartuchoCadEncontrado.modelo)}</strong> · saldo atual: {cartuchoCadEncontrado.estoque} un.
+        </p>
+      ) : cadCodigo.trim() && !cadCodigoInterno && !entradaPendente ? (
+        <p className="field-hint" role="status">
+          Código ainda não cadastrado. Informe o tipo e o nome/modelo do produto; toners e cilindros aceitam cor opcional. Após confirmar, novas leituras preencherão esses dados.
+        </p>
+      ) : null}
+      <div className="draft-actions">
+        <button className="button primary" type="button" onClick={prepararEntradaCartucho} disabled={Boolean(entradaPendente)}>
+          Preparar cadastro / entrada
+        </button>
+      </div>
+      {entradaPendente && (
+        <div className="pending-entry">
+          <div>
+            <span className="eyebrow">Prévia — ainda não salva</span>
+            <h3>{entradaPendente.novo ? "Novo produto" : "Produto já cadastrado"}</h3>
+            <p><strong>Código:</strong> {entradaPendente.codigo}</p>
+            <p><strong>Produto:</strong> {descreverProduto(entradaPendente.tipo, entradaPendente.cor, entradaPendente.modelo)}</p>
+            <p><strong>Entrada inicial:</strong> {entradaPendente.quantidade} un.</p>
+            <p><strong>Entregador:</strong> {entradaPendente.nomeEntregador}</p>
           </div>
-          <div className="field">
-            <label htmlFor="nomeEntregador">Nome do entregador</label>
-            <input
-              id="nomeEntregador"
-              value={entregador}
-              onChange={(event) => setEntregador(event.target.value)}
-              placeholder="Quem entregou os materiais"
-              autoComplete="off"
-              disabled={salvando}
-            />
-          </div>
-        </div>
-
-        <div className="quick-entry-footer">
-          <p className="field-hint">
-            Ao bipar um código já cadastrado, o sistema preenche o tipo, o modelo e a cor automaticamente.
-          </p>
-          <button className="button primary" type="submit" disabled={salvando}>
-            <Plus size={18} aria-hidden="true" />
-            {salvando ? "Salvando..." : "Confirmar Entrada no Estoque"}
-            <kbd>F2</kbd>
-          </button>
-        </div>
-      </form>
-
-      {ultimo && (
-        <div className="last-entry" role="status">
-          <span>
-            Último item lançado: <strong>{ultimo.descricao}</strong> ({ultimo.quantidade} un.) —
-            Entregador: {ultimo.entregador} ({ultimo.hora})
-            {ultimo.codigoInterno && <> · código <code>{ultimo.codigo}</code></>}
-          </span>
-          <span className="last-entry-status">
-            <CheckCircle2 size={16} aria-hidden="true" />
-            {sessao.modo === "demo" ? "Simulado" : "Confirmado"}
-          </span>
-          {ultimo.codigoInterno && (
+          {entradaPendente.codigoInterno && (
             <>
-              <button className="button secondary compact" type="button" onClick={onImprimirEtiqueta}>
-                <Printer size={14} aria-hidden="true" /> Imprimir etiqueta
-              </button>
+              <BarcodeLabel code={entradaPendente.codigo} />
               <div className="barcode-print-area">
-                <BarcodeLabel code={ultimo.codigo} />
+                <BarcodeLabel code={entradaPendente.codigo} />
               </div>
+              <button className="button secondary" type="button" onClick={onImprimirEtiqueta}>
+                Imprimir etiqueta Code 39
+              </button>
             </>
           )}
+          <div className="draft-actions">
+            <button className="button secondary" type="button" onClick={() => setEntradaPendente(null)} disabled={salvandoEntrada}>
+              Cancelar prévia
+            </button>
+            <button className="button success" type="button" onClick={confirmarEntradaCartucho} disabled={salvandoEntrada}>
+              {salvandoEntrada
+                ? (demo ? "Aplicando teste..." : "Salvando...")
+                : (demo ? "Confirmar na sessão (não salva)" : "Confirmar e salvar no estoque")}
+            </button>
+          </div>
         </div>
       )}
     </div>

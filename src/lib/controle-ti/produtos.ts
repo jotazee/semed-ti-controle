@@ -1,8 +1,8 @@
-import type { Cartucho, CorToner, TipoSuprimento } from "@/types/controle-ti";
+import type { Cartucho, CorProduto, TipoSuprimento } from "@/types/controle-ti";
 
 export function descreverProduto(
   tipo: TipoSuprimento,
-  cor: CorToner | null,
+  cor: CorProduto | null,
   modelo: string,
 ): string {
   return `${tipo}${cor ? ` · ${cor}` : ""} — ${modelo}`;

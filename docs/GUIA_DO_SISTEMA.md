@@ -9,7 +9,7 @@ Aplicação da SEMED para acompanhar suprimentos, movimentações de estoque e e
 - [Modo de demonstração e modo local](#modo-de-demonstração-e-modo-local)
 - [Estoque de suprimentos](#estoque-de-suprimentos)
 - [Entradas e códigos de barras](#entradas-e-códigos-de-barras)
-- [Saídas e comprovantes](#saídas-e-comprovantes)
+- [Distribuições e comprovantes](#distribuições-e-comprovantes)
 - [Correções de estoque](#correções-de-estoque)
 - [Históricos e impressão](#históricos-e-impressão)
 - [Relatório e fechamento mensal](#relatório-e-fechamento-mensal)
@@ -21,9 +21,10 @@ Aplicação da SEMED para acompanhar suprimentos, movimentações de estoque e e
 
 O sistema oferece:
 
+- Painel inicial com alertas de estoque baixo e computadores pendentes.
 - Cadastro e consulta de suprimentos por código de barras.
 - Controle de estoque compartilhado entre pessoas autorizadas.
-- Registro de entradas, saídas e correções, com identificação de quem fez a operação.
+- Registro de entradas, distribuições e correções, com identificação de quem fez a operação.
 - Impressão de históricos, relatórios mensais e comprovantes.
 - Acompanhamento de computadores recebidos de escolas e setores da sede.
 - Autenticação por matrícula, com aprovação de acesso por uma pessoa administradora.
@@ -40,7 +41,7 @@ O formulário **Solicitar novo usuário** envia nome e matrícula para análise.
 
 ### Administração de acessos
 
-Uma pessoa administradora pode consultar solicitações e aprovar ou rejeitar pedidos na aba **Administração**. Para aprovar alguém, a conta correspondente precisa existir no Supabase Authentication; a aprovação associa essa conta à matrícula autorizada.
+Na aba **Administração**, use **Catálogo de produtos** para cadastrar modelos e **Solicitações de acesso** para consultar, aprovar ou rejeitar pedidos. Para aprovar alguém, a conta correspondente precisa existir no Supabase Authentication; a aprovação associa essa conta à matrícula autorizada.
 
 As funções administrativas são verificadas também no banco de dados. A interface ocultar uma opção não é o único controle de permissão.
 
@@ -60,21 +61,23 @@ O estoque é unificado e aceita estas categorias:
 | Categoria | Uso |
 | --- | --- |
 | Toner | Cartuchos de toner; a cor pode ser informada como Preto, Ciano, Magenta ou Amarelo. |
-| Cilindro | Cilindros de reposição. |
+| Cilindro | Cilindros de reposição; a cor pode ser informada como Preto, Ciano, Magenta ou Amarelo. |
 | Belt | Correias de transferência. |
 | Unidade de fusão | Unidades de fusão. |
 | Outro | Peças diversas, identificadas por nome ou modelo. |
 
-A cor é opcional e se aplica somente a toners. As categorias não-toner não recebem cor. Produtos com o mesmo código continuam sendo o mesmo item de estoque: o sistema não permite reutilizar esse código para outra categoria ou para uma cor incompatível.
+A cor é opcional e se aplica a toners e cilindros. As demais categorias não recebem cor. Produtos com o mesmo código continuam sendo o mesmo item de estoque: o sistema não permite reutilizar esse código para outra categoria ou para uma cor incompatível.
 
-O saldo é atualizado pelas entradas, saídas e correções. Não é necessário manter um estoque separado por categoria.
+O saldo é atualizado pelas entradas, distribuições e correções. O painel inicial alerta para produtos com saldo de **3 unidades ou menos**, e o inventário destaca esses itens.
+
+Na área **Estoque**, use as subabas **Entrada**, **Inventário**, **Correção** e **Histórico** para separar o cadastro e as movimentações. No inventário, use a busca para localizar código ou modelo e os filtros de tipo e cor para restringir a lista.
 
 ## Entradas e códigos de barras
 
 1. Abra a área de **Estoque** e posicione o cursor no campo do código.
 2. Leia o código do fabricante com um leitor USB configurado como teclado ou digite-o.
 3. Se o código já estiver cadastrado, o sistema localiza o produto e apresenta suas informações e saldo atual.
-4. Se for um código novo, informe a categoria, o nome/modelo e a quantidade. Para toner, a cor pode ser preenchida; para **Outro**, informe o nome/modelo da peça.
+4. Se for um código novo, informe a categoria, o nome/modelo e a quantidade. Para toner e cilindro, a cor pode ser preenchida; modelos cadastrados na Administração aparecem como sugestões.
 5. Informe também o nome de quem entregou o material.
 6. Escolha **Preparar cadastro / entrada**, revise a prévia e só então confirme.
 
@@ -84,20 +87,20 @@ Se o produto não tiver código do fabricante, deixe o campo vazio. O sistema ge
 
 Uma entrada de produto já cadastrado acrescenta a quantidade ao saldo e cria um novo registro no histórico de entradas. O nome da pessoa que registrou vem da conta autenticada; o nome do entregador é informado no formulário.
 
-## Saídas e comprovantes
+## Distribuições e comprovantes
 
-1. Na área de saídas, leia ou informe o código de um produto já cadastrado.
+1. Na área **Distribuição**, abra **Registrar distribuição** e leia ou informe o código de um produto já cadastrado.
 2. Confira o produto identificado e o saldo disponível.
 3. Informe quantidade, destino e demais dados solicitados.
 4. Prepare a operação e colete a assinatura de recebimento antes de confirmar.
 
-O sistema impede a saída de quantidade maior que o saldo disponível. Para um código desconhecido, cadastre primeiro o produto na área de estoque.
+O sistema impede distribuir uma quantidade maior que o saldo disponível. Para um código desconhecido, cadastre primeiro o produto na área de estoque.
 
-As saídas atualizam o estoque e ficam associadas à conta autenticada. O comprovante pode ser impresso e reimpresso pelo histórico. No tema escuro, a área de assinatura permanece branca para facilitar a leitura.
+As distribuições atualizam o estoque e ficam associadas à conta autenticada. O comprovante de entrega pode ser impresso e reimpresso na subaba **Histórico de distribuições**. No tema escuro, a área de assinatura permanece branca para facilitar a leitura.
 
 ## Correções de estoque
 
-Use **Correção de estoque** para ajustar uma quantidade lançada a mais, sem registrar uma entrega ou saída. Informe o motivo; a operação guarda o saldo anterior, o saldo novo, a data e a pessoa responsável.
+Use **Correção de estoque** para ajustar uma quantidade lançada a mais, sem registrar uma distribuição. Informe o motivo; a operação guarda o saldo anterior, o saldo novo, a data e a pessoa responsável.
 
 O saldo não pode ficar negativo. Correções também aparecem no histórico e no relatório mensal.
 
@@ -107,9 +110,9 @@ As áreas de movimentação permitem imprimir os históricos de:
 
 - Entradas;
 - Correções de estoque;
-- Saídas.
+- Distribuições.
 
-O histórico de entradas apresenta a data, o produto, a quantidade, a conta autenticada que registrou (identificada como **Recebido por**) e o nome do entregador; não exibe o código nem a lista de impressoras compatíveis. O histórico de saídas apresenta destino, quantidade, recebedor e responsável pelo registro, sem a coluna de impressora. Os comprovantes de saída podem ser impressos novamente.
+O histórico de entradas apresenta a data, o produto, a quantidade, a conta autenticada que registrou (identificada como **Recebido por**) e o nome do entregador; não exibe o código nem a lista de impressoras compatíveis. O histórico de distribuições apresenta destino, quantidade, recebedor e responsável pelo registro, sem a coluna de impressora. Os comprovantes de entrega podem ser impressos novamente.
 
 Ao imprimir, use a opção de impressora do navegador. Para guardar um arquivo, selecione **Salvar como PDF**.
 
@@ -123,13 +126,15 @@ O fechamento é administrativo e manual; não existe exclusão automática ou ag
 4. Depois de arquivar o relatório, marca a confirmação de que ele foi impresso ou salvo e confirma o fechamento.
 5. Somente após essa confirmação as movimentações daquele mês são excluídas.
 
-O relatório reúne entradas, saídas e correções, incluindo produto, categoria e cor quando informada, além de responsáveis e detalhes da movimentação. O fechamento preserva o saldo atual dos produtos e registra uma trilha resumida de auditoria com o mês, as quantidades de registros excluídos e quem realizou o fechamento.
+O relatório reúne entradas, distribuições e correções, incluindo produto, categoria e cor quando informada, além de responsáveis e detalhes da movimentação. O fechamento preserva o saldo atual dos produtos e registra uma trilha resumida de auditoria com o mês, as quantidades de registros excluídos e quem realizou o fechamento.
 
 **Importante:** não confirme a exclusão antes de verificar que o relatório foi arquivado. A impressão ou o PDF é o arquivo histórico detalhado; a trilha de auditoria do fechamento não substitui esse relatório.
 
 ## Computadores recebidos e devolvidos
 
-As áreas de computadores registram equipamentos recebidos de escolas e da sede, seu patrimônio, defeito e situação. O sistema também permite registrar a devolução/entrega e imprimir comprovantes. Essas operações não alteram o estoque de suprimentos.
+As áreas de computadores das escolas e da sede têm subabas para registrar entradas e consultar o histórico. Elas registram equipamentos recebidos, seu patrimônio, defeito e situação. O fluxo acompanha as etapas **Recebido**, **Em reparo**, **Concluído** e **Entregue**. No histórico, use **Iniciar reparo**, **Marcar concluído** e, por fim, **Registrar saída**; cada etapa fica visível com sua data. A saída identifica quem recebeu, coleta a assinatura e permite imprimir o comprovante. Essas operações não alteram o estoque de suprimentos.
+
+Nas listas, pesquise por escola/setor, patrimônio ou defeito e filtre pela etapa. O painel inicial resume quantos computadores estão recebidos, em reparo ou aguardando retirada.
 
 ## Supabase, configuração e migrations
 
@@ -138,7 +143,7 @@ O README contém as instruções completas para configurar o projeto, as variáv
 1. [README — configuração do Supabase](../README.md#configuração-do-supabase)
 2. [README — execução local](../README.md#executar-localmente)
 
-As migrations devem ser executadas na ordem apresentada no README. As alterações recentes incluem fechamento mensal, nome do entregador e categorias/cores de produtos. Não execute novamente uma migration já aplicada sem antes verificar seu estado e o procedimento indicado para o banco.
+As migrations devem ser executadas na ordem apresentada no README. As alterações recentes incluem fechamento mensal, nome do entregador, categorias/cores de produtos, catálogo de modelos por tipo e etapas do reparo de computadores. Não execute novamente uma migration já aplicada sem antes verificar seu estado e o procedimento indicado para o banco.
 
 No ambiente local, use `npm run dev` e abra `http://localhost:3000`. Para validar alterações de código, use:
 
@@ -150,9 +155,9 @@ npm run build
 
 ## Boas práticas
 
-- Confira o produto e o saldo antes de confirmar uma entrada ou saída.
+- Confira o produto e o saldo antes de confirmar uma entrada ou distribuição.
 - Use o código do fabricante sempre que disponível; isso facilita localizar o produto em novas movimentações.
-- Informe o nome do entregador nas entradas e o destino e recebedor nas saídas.
+- Informe o nome do entregador nas entradas e o destino e recebedor nas distribuições.
 - Revise a prévia antes de confirmar. Uma prévia não altera os dados.
 - Imprima ou salve o relatório mensal antes de autorizar o fechamento.
 - Não compartilhe senhas nem chaves secretas do Supabase. O arquivo `.env.local` não deve ser enviado ao Git.

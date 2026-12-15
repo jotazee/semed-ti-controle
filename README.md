@@ -1,26 +1,32 @@
 # SEMED - Controle do Setor de TI
 
-Aplicação para controlar o estoque e a saída de cartuchos, além do recebimento e da devolução de computadores. Os registros são compartilhados entre usuários autenticados pelo Supabase, com identificação de quem fez cada operação.
+Aplicação para controlar o estoque e a distribuição de suprimentos, além do recebimento e da devolução de computadores. Os registros são compartilhados entre usuários autenticados pelo Supabase, com identificação de quem fez cada operação.
 
 Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento mensal, consulte o [Guia do sistema](./docs/GUIA_DO_SISTEMA.md).
+
+O painel inicial resume alertas de estoque baixo e computadores pendentes, com atalhos para abrir as áreas relacionadas.
 
 ## Configuração do Supabase
 
 1. Crie um projeto Supabase. O plano gratuito pode ter limites de uso e de disponibilidade; confira as condições atuais no painel do serviço.
 2. No **SQL Editor** do projeto, execute o conteúdo de [`supabase/migrations/20261209161500_create_ti_control_tables.sql`](./supabase/migrations/20261209161500_create_ti_control_tables.sql). Isso cria as tabelas principais, as políticas de segurança e as funções transacionais usadas pela aplicação.
-3. Execute [`supabase/migrations/20261209170000_create_unidades_escolares.sql`](./supabase/migrations/20261209170000_create_unidades_escolares.sql) para cadastrar as unidades da planilha, disponíveis como sugestões no campo **Unidade Escolar** da aba **Saída**.
-4. Execute [`supabase/migrations/20261210102500_add_user_audit.sql`](./supabase/migrations/20261210102500_add_user_audit.sql) para registrar a conta responsável pelas saídas e chamados, e manter o histórico de cada entrada de cartucho.
+3. Execute [`supabase/migrations/20261209170000_create_unidades_escolares.sql`](./supabase/migrations/20261209170000_create_unidades_escolares.sql) para cadastrar as unidades da planilha, disponíveis como sugestões no campo **Unidade Escolar** da aba **Distribuição**.
+4. Execute [`supabase/migrations/20261210102500_add_user_audit.sql`](./supabase/migrations/20261210102500_add_user_audit.sql) para registrar a conta responsável pelas distribuições e chamados, e manter o histórico de cada entrada de cartucho.
 5. Execute [`supabase/migrations/20261210104800_add_matricula_login.sql`](./supabase/migrations/20261210104800_add_matricula_login.sql) para habilitar o login por matrícula e vincular o nome autorizado aos registros.
 6. Execute [`supabase/migrations/20261210112300_add_ti_access_requests.sql`](./supabase/migrations/20261210112300_add_ti_access_requests.sql) para habilitar pedidos de acesso enviados diretamente ao Supabase. O formulário recebe somente nome e matrícula; não cria conta nem senha e não concede acesso automaticamente.
 7. Execute [`supabase/migrations/20261210114000_add_admin_access_management.sql`](./supabase/migrations/20261210114000_add_admin_access_management.sql) para habilitar o perfil de administrador e as funções protegidas de aprovação.
 8. Execute [`supabase/migrations/20261210123000_grant_ti_data_access.sql`](./supabase/migrations/20261210123000_grant_ti_data_access.sql) para conceder aos usuários autenticados os privilégios SQL necessários às tabelas protegidas por RLS.
-9. Execute [`supabase/migrations/20261210130000_create_toner_models.sql`](./supabase/migrations/20261210130000_create_toner_models.sql) para criar o catálogo compartilhado de modelos de toner. Administradores podem adicionar modelos pela aba **Administração**; os modelos ficam disponíveis nos cadastros, saídas e filtros.
+9. Execute [`supabase/migrations/20261210130000_create_toner_models.sql`](./supabase/migrations/20261210130000_create_toner_models.sql) para criar o catálogo inicial de modelos de toner; a migration 14 transfere esses registros para o catálogo organizado por tipo de produto.
 10. Execute [`supabase/migrations/20261210150000_add_cartucho_stock_adjustments.sql`](./supabase/migrations/20261210150000_add_cartucho_stock_adjustments.sql) para habilitar correções auditáveis de estoque e integrar o histórico de entradas com o controle de acesso por matrícula.
 11. Execute [`supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql`](./supabase/migrations/20261210170000_add_monthly_toner_movement_retention.sql) para habilitar o aviso mensal e o fechamento administrativo do histórico de suprimentos. Os registros só são excluídos depois que a pessoa administradora confirma que arquivou o relatório; os saldos atuais são preservados.
 12. Execute [`supabase/migrations/20261210180000_add_toner_delivery_person.sql`](./supabase/migrations/20261210180000_add_toner_delivery_person.sql) para registrar o nome obrigatório do entregador nas novas entradas.
-13. Execute [`supabase/migrations/20261210190000_add_consumable_product_types.sql`](./supabase/migrations/20261210190000_add_consumable_product_types.sql) para classificar os produtos como toner, cilindro, belt, unidade de fusão ou outro, além de registrar a cor dos toners.
+13. Execute [`supabase/migrations/20261210190000_add_consumable_product_types.sql`](./supabase/migrations/20261210190000_add_consumable_product_types.sql) para classificar os produtos como toner, cilindro, belt, unidade de fusão ou outro, além de registrar as cores dos toners.
 14. Execute [`supabase/migrations/20261214120000_add_password_recovery.sql`](./supabase/migrations/20261214120000_add_password_recovery.sql) para habilitar o e-mail de recuperação e os códigos de redefinição de senha (veja [Recuperação de senha](#recuperação-de-senha)).
-15. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
+15. Execute [`supabase/migrations/20261214121500_add_cylinder_colors_and_product_catalog.sql`](./supabase/migrations/20261214121500_add_cylinder_colors_and_product_catalog.sql) para permitir cores em cilindros e criar um catálogo compartilhado de modelos por tipo de produto. A migration importa os modelos já cadastrados de toner.
+16. Execute [`supabase/migrations/20261214123500_seed_default_product_catalog.sql`](./supabase/migrations/20261214123500_seed_default_product_catalog.sql) para centralizar os modelos padrão de toner e cilindro, incluindo o toner OKI MC780 e os cilindros correspondentes a todos os toners do catálogo.
+17. Execute [`supabase/migrations/20261214124100_add_pc_repair_stages.sql`](./supabase/migrations/20261214124100_add_pc_repair_stages.sql) para registrar as datas das etapas de reparo e validar a sequência recebimento, reparo, conclusão e saída.
+18. Execute [`supabase/migrations/20261215120000_drop_legacy_toner_models.sql`](./supabase/migrations/20261215120000_drop_legacy_toner_models.sql) para remover a tabela antiga de modelos de toner depois de copiar seus registros para o catálogo compartilhado.
+19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
    select id, nome, matricula, status, criada_em
@@ -48,7 +54,7 @@ Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento me
    A pessoa administradora verá a aba **Administração** no sistema. Para aprovar outros pedidos, primeiro crie a conta pelo painel **Authentication > Users** com o e-mail técnico `<matrícula>@<project-ref>.supabase.co`; depois use **Administração > Aprovar**. O sistema associa a conta existente à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
 
    Esse e-mail técnico não recebe mensagens; defina ou redefina a senha no Supabase e não a compartilhe por mensagem. Usuários ativos cadastrados em `usuarios_ti` podem usar o sistema; somente o perfil `admin` acessa as funções administrativas, protegidas também no banco.
-16. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
+20. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
 
    ```env
    NEXT_PUBLIC_SUPABASE_URL=https://seu-projeto.supabase.co
@@ -88,21 +94,21 @@ Use **Tema escuro** no cabeçalho para alternar a aparência. A escolha fica sal
 
 ## Testar leitor sem gravar dados
 
-O arquivo `.env.local` pode conter `NEXT_PUBLIC_DEMO_MODE=true` para abrir todas as abas em modo de demonstração, sem login ou conexão com o Supabase. Inicie o projeto com `npm run dev` e acesse http://localhost:3000. Use o leitor na etiqueta de demonstração exibida na tela; o código `TON-000000001` localiza um toner de exemplo. Entradas, saídas, ajustes, devoluções e alterações nos cadastros de computadores afetam apenas a tela atual e são descartados ao recarregar. Esse modo não grava no Supabase nem no armazenamento local do navegador.
+O arquivo `.env.local` pode conter `NEXT_PUBLIC_DEMO_MODE=true` para abrir todas as abas em modo de demonstração, sem login ou conexão com o Supabase. Inicie o projeto com `npm run dev` e acesse http://localhost:3000. Use o leitor na etiqueta de demonstração exibida na tela; o código `TON-000000001` localiza um toner de exemplo. Entradas, distribuições, ajustes, devoluções e alterações nos cadastros de computadores afetam apenas a tela atual e são descartados ao recarregar. Esse modo não grava no Supabase nem no armazenamento local do navegador.
 
 Para voltar ao modo normal, remova `NEXT_PUBLIC_DEMO_MODE=true` de `.env.local` e reinicie o servidor.
 
 ## Leitura de códigos de barras de suprimentos
 
-Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o produto estiver cadastrado, seus dados são preenchidos automaticamente. Se o código ainda não existir, informe tipo, modelo e cor antes de confirmar a entrada. Para produtos sem código do fabricante, deixe o campo vazio: o sistema gera automaticamente um código interno `TON-` para toner ou `SUP-` para as demais categorias e oferece a etiqueta Code 39 para impressão. A entrada só é gravada após a confirmação.
+Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o produto estiver cadastrado, seus dados são localizados; se não estiver, informe o tipo, o modelo e, para toner ou cilindro, a cor opcional. Confira a prévia antes de confirmar a entrada. Para itens sem código do fabricante, o sistema gera um identificador interno (`TON-` para toner e `SUP-` para as demais categorias) e oferece uma etiqueta Code 39 para impressão. O cadastro e a movimentação só são gravados após a confirmação.
 
-## Entrada rápida e histórico
+## Seções do estoque
 
-A aba **Estoque** traz só o formulário de entrada: bipe o código (o produto cadastrado é preenchido automaticamente), informe a quantidade e o entregador e confirme com o botão ou com **F2**. O último item lançado aparece abaixo do formulário. A aba **Histórico e Saldos** reúne os totais em estoque, o saldo por produto com status (**Crítico** até 1 un., **Alerta** de 2 a 3 un., **Estável** a partir de 4 un.) e o extrato único de entradas, saídas e ajustes, com filtros por tipo e período e impressão.
+A área **Estoque** tem subabas para **Entrada**, **Inventário**, **Correção** e **Histórico**. O inventário pode ser filtrado por código/modelo, tipo e cor. Correções exigem motivo e não permitem saldo negativo; o histórico reúne entradas e correções, separadas do histórico de distribuições.
 
 ## Correção de estoque
 
-Use **Ajustar Saldo** na aba **Histórico e Saldos** para remover quantidade lançada a mais sem registrar uma entrega. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
+Use **Correção de estoque** na aba **Estoque** para remover quantidade lançada a mais sem registrar uma distribuição. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
 
 ## Importar dados antigos do navegador
 

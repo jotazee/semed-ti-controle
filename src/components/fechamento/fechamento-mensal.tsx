@@ -146,7 +146,7 @@ export function FechamentoMensal({ sessao, setDados, setMensagem, onImprimir }: 
       setMesArquivoConfirmado("");
       setMensagem(
         `Relatório de ${formatarMesToner(mes)} arquivado. ` +
-          `${fechamento.entradasExcluidas} entradas, ${fechamento.saidasExcluidas} saídas e ` +
+          `${fechamento.entradasExcluidas} entradas, ${fechamento.saidasExcluidas} distribuições e ` +
           `${fechamento.ajustesExcluidos} ajustes excluídos. O saldo dos produtos foi mantido.`,
       );
     } catch (closeError) {
@@ -200,7 +200,7 @@ export function FechamentoMensal({ sessao, setDados, setMensagem, onImprimir }: 
                   <h2>{formatarMesToner(relatorio.mes)}</h2>
                 </div>
                 <p>
-                  {relatorio.entradas} entradas · {relatorio.saidas} saídas ·{" "}
+                  {relatorio.entradas} entradas · {relatorio.saidas} distribuições ·{" "}
                   {relatorio.ajustes} correções
                 </p>
               </div>

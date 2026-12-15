@@ -1,0 +1,147 @@
+"use client";
+
+import { AlertTriangle, CheckCircle2, Package, Wrench } from "lucide-react";
+import { estoqueBaixoLimite } from "@/lib/controle-ti/constantes";
+import { parseDataMovimento } from "@/lib/controle-ti/datas";
+import { obterEtapaPc, type EtapaPc } from "@/lib/controle-ti/pcs";
+import type { ControleData, TabId } from "@/types/controle-ti";
+
+type PainelInicialProps = {
+  dados: ControleData;
+  onAbrirAba: (aba: TabId) => void;
+};
+
+export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
+  const estoqueBaixo = dados.cartuchos
+    .filter((produto) => produto.estoque <= estoqueBaixoLimite)
+    .sort((a, b) => a.estoque - b.estoque);
+  const computadores = [
+    ...dados.pcEscolas.map((pc) => ({
+      id: pc.id,
+      local: pc.escola,
+      patrimonio: pc.patrimonio,
+      dataEntrada: pc.dataEntrada,
+      etapa: obterEtapaPc(pc),
+      aba: "pcs-escolas" as const,
+    })),
+    ...dados.pcSede.map((pc) => ({
+      id: pc.id,
+      local: pc.setor,
+      patrimonio: pc.patrimonio,
+      dataEntrada: pc.dataEntrada,
+      etapa: obterEtapaPc(pc),
+      aba: "pcs-sede" as const,
+    })),
+  ];
+  const pendencias = computadores
+    .filter((pc) => pc.etapa !== "Entregue")
+    .sort((a, b) =>
+      (parseDataMovimento(b.dataEntrada)?.getTime() ?? 0) -
+      (parseDataMovimento(a.dataEntrada)?.getTime() ?? 0)
+    );
+  const contarEtapa = (etapa: EtapaPc) =>
+    computadores.filter((pc) => pc.etapa === etapa).length;
+
+  return (
+    <section className="panel dashboard-panel">
+      <header className="dashboard-intro">
+        <span className="eyebrow">Visão geral</span>
+        <h2>Painel de acompanhamento</h2>
+        <p>Resumo do estoque e dos computadores em atendimento.</p>
+      </header>
+
+      <div className="dashboard-stats">
+        <article className="dashboard-stat dashboard-stat-warning">
+          <AlertTriangle size={22} />
+          <span>Estoque baixo</span>
+          <strong>{estoqueBaixo.length}</strong>
+          <small>Produtos com {estoqueBaixoLimite} unidades ou menos</small>
+        </article>
+        <article className="dashboard-stat">
+          <Package size={22} />
+          <span>Recebidos</span>
+          <strong>{contarEtapa("Recebido")}</strong>
+          <small>Aguardando início do reparo</small>
+        </article>
+        <article className="dashboard-stat">
+          <Wrench size={22} />
+          <span>Em reparo</span>
+          <strong>{contarEtapa("Em reparo")}</strong>
+          <small>Atendimentos em andamento</small>
+        </article>
+        <article className="dashboard-stat">
+          <CheckCircle2 size={22} />
+          <span>Aguardando retirada</span>
+          <strong>{contarEtapa("Concluído")}</strong>
+          <small>Reparo concluído, saída pendente</small>
+        </article>
+      </div>
+
+      <div className="dashboard-columns">
+        <section className="card" aria-labelledby="estoqueBaixoTitulo">
+          <div className="card-heading">
+            <div>
+              <span className="eyebrow">Alerta</span>
+              <h2 id="estoqueBaixoTitulo">Estoque baixo</h2>
+            </div>
+            <span className="badge low-stock">≤ {estoqueBaixoLimite} un.</span>
+          </div>
+          {estoqueBaixo.length ? (
+            <>
+              <ul className="dashboard-list">
+                {estoqueBaixo.slice(0, 8).map((produto) => (
+                  <li key={produto.codigo}>
+                    <div>
+                      <strong>{produto.tipo}{produto.cor ? ` · ${produto.cor}` : ""} — {produto.modelo}</strong>
+                      <small>Código: {produto.codigo}</small>
+                    </div>
+                    <span className="badge low-stock">{produto.estoque} un.</span>
+                  </li>
+                ))}
+              </ul>
+              {estoqueBaixo.length > 8 && (
+                <p className="field-hint">Mais {estoqueBaixo.length - 8} produtos com saldo baixo.</p>
+              )}
+            </>
+          ) : (
+            <p className="dashboard-empty">Nenhum produto está com saldo de {estoqueBaixoLimite} unidades ou menos.</p>
+          )}
+          <button className="button secondary" type="button" onClick={() => onAbrirAba("cartuchos")}>
+            Abrir estoque
+          </button>
+        </section>
+
+        <section className="card" aria-labelledby="pendenciasPcTitulo">
+          <div className="card-heading">
+            <div>
+              <span className="eyebrow">Acompanhamento</span>
+              <h2 id="pendenciasPcTitulo">Computadores pendentes</h2>
+            </div>
+            <span className="badge pending">{pendencias.length}</span>
+          </div>
+          {pendencias.length ? (
+            <ul className="dashboard-list">
+              {pendencias.slice(0, 8).map((pc) => (
+                <li key={`${pc.aba}:${pc.id}`}>
+                  <div>
+                    <strong>{pc.local} — {pc.patrimonio}</strong>
+                    <small>{pc.etapa}</small>
+                  </div>
+                  <button
+                    className="button compact secondary"
+                    type="button"
+                    onClick={() => onAbrirAba(pc.aba)}
+                  >
+                    Abrir
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="dashboard-empty">Nenhum computador aguardando atendimento ou retirada.</p>
+          )}
+        </section>
+      </div>
+    </section>
+  );
+}

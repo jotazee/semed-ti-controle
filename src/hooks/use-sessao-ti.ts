@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   carregarDados,
-  carregarModelosToner,
+  carregarCatalogoProdutos,
   carregarPerfilTI,
   carregarUnidadesEscolares,
   importarDadosLegados,
@@ -17,12 +17,11 @@ import {
   localDataStorageKey,
   migrationDismissedKey,
   temRegistros,
-  tonerModelsPadrao,
   unidadesEscolaresPadrao,
 } from "@/lib/controle-ti/constantes";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import type { ModoOperacao, Notificar, SessaoTI } from "@/lib/controle-ti/sessao";
-import type { ControleData, UsuarioTI } from "@/types/controle-ti";
+import type { ControleData, ModeloProduto, UsuarioTI } from "@/types/controle-ti";
 
 const modo: ModoOperacao = demoMode
   ? "demo"
@@ -35,8 +34,10 @@ const modo: ModoOperacao = demoMode
  * incluindo a detecção de dados antigos salvos no navegador para importação.
  */
 export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
-  const [dados, setDados] = useState<ControleData>(emptyData);
-  const [modelosToner, setModelosToner] = useState<string[]>(tonerModelsPadrao);
+  const [dados, setDados] = useState<ControleData>(() =>
+    modo === "demo" ? criarDadosDemonstracao() : emptyData,
+  );
+  const [modelosProduto, setModelosProduto] = useState<ModeloProduto[]>([]);
   const [unidades, setUnidades] = useState<string[]>(unidadesEscolaresPadrao);
   const [usuario, setUsuario] = useState<User | null>(null);
   const [perfil, setPerfil] = useState<UsuarioTI | null>(null);
@@ -133,9 +134,9 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
           return;
         }
         setPerfil(perfilCarregado);
-        const [remoto, modelosRemotos] = await Promise.all([
+        const [remoto, catalogoRemoto] = await Promise.all([
           carregarDados(client),
-          carregarModelosToner(client),
+          carregarCatalogoProdutos(client),
         ]);
         if (!ativo) return;
         let local: ControleData | null = null;
@@ -149,7 +150,7 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
         const migracaoIgnorada = localStorage.getItem(migrationDismissedKey) === activeUser.id;
 
         setDados(remoto);
-        setModelosToner(modelosRemotos);
+        setModelosProduto(catalogoRemoto);
         setDadosDoUsuario(activeUser.id);
         try {
           const unidadesBanco = await carregarUnidadesEscolares(client);
@@ -247,8 +248,8 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     erroCarregamentoBanco,
     dados,
     setDados,
-    modelosToner,
-    setModelosToner,
+    modelosProduto,
+    setModelosProduto,
     unidades,
     candidatoMigracao,
     importando,

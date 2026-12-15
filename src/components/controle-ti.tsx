@@ -5,7 +5,7 @@ import {
   ArrowDownToLine,
   Building2,
   Check,
-  History,
+  LayoutDashboard,
   School,
   ShieldCheck,
   X,
@@ -14,9 +14,9 @@ import { Activity, useState } from "react";
 import type { ReactNode } from "react";
 import { AbaAdmin } from "@/components/admin/aba-admin";
 import { LoginPage } from "@/components/auth/login-page";
+import { PainelInicial } from "@/components/dashboard/painel-inicial";
 import { AbaEstoque } from "@/components/estoque/aba-estoque";
 import { FechamentoMensal } from "@/components/fechamento/fechamento-mensal";
-import { AbaHistorico } from "@/components/historico/aba-historico";
 import { BannerModo, CartaoMigracao } from "@/components/layout/avisos-sistema";
 import { ModalEmailRecuperacao } from "@/components/layout/modal-email-recuperacao";
 import { Topbar } from "@/components/layout/topbar";
@@ -48,8 +48,8 @@ export default function ControleTi() {
     erroCarregamentoBanco,
     dados,
     setDados,
-    modelosToner,
-    setModelosToner,
+    modelosProduto,
+    setModelosProduto,
     unidades,
     candidatoMigracao,
     importando,
@@ -61,7 +61,7 @@ export default function ControleTi() {
     atualizarEmailRecuperacao,
   } = useSessaoTI(setMensagem, setErro);
   const { recibo, imprimirRecibo, imprimirAlvo, imprimirEtiqueta } = useImpressao();
-  const [aba, setAba] = useState<TabId>("cartuchos");
+  const [aba, setAba] = useState<TabId>("inicio");
   const [loginPreviewLocal, setLoginPreviewLocal] = useState(false);
   const [pedidoAssinatura, setPedidoAssinatura] = useState<PedidoAssinatura | null>(null);
   const [editandoEmail, setEditandoEmail] = useState(false);
@@ -80,7 +80,7 @@ export default function ControleTi() {
       const reciboGerado = await pedidoAssinatura.concluir(dadosAssinatura);
       imprimirRecibo(reciboGerado);
       setPedidoAssinatura(null);
-      setMensagem("Entrega confirmada e comprovante pronto.");
+      setMensagem("Distribuição confirmada e comprovante pronto.");
     } catch (saveError) {
       setErro(mensagemErro(saveError, "Não foi possível salvar a devolução no Supabase."));
     }
@@ -132,9 +132,9 @@ export default function ControleTi() {
   }
 
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
+    { id: "inicio", label: "Início", icon: <LayoutDashboard size={18} /> },
     { id: "cartuchos", label: "Estoque", icon: <Archive size={18} /> },
-    { id: "historico", label: "Histórico e Saldos", icon: <History size={18} /> },
-    { id: "saidas", label: "Saída", icon: <ArrowDownToLine size={18} /> },
+    { id: "saidas", label: "Distribuição", icon: <ArrowDownToLine size={18} /> },
     { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={18} /> },
     { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
     ...(ehAdmin
@@ -209,25 +209,20 @@ export default function ControleTi() {
           />
         )}
 
+        <Activity mode={modoAba("inicio")}>
+          <PainelInicial dados={dados} onAbrirAba={setAba} />
+        </Activity>
+
         <Activity mode={modoAba("cartuchos")}>
           <AbaEstoque
             sessao={sessao}
             dados={dados}
-            modelosToner={modelosToner}
+            modelosProduto={modelosProduto}
             setDados={setDados}
             setMensagem={setMensagem}
             setErro={setErro}
             onImprimirEtiqueta={imprimirEtiqueta}
-          />
-        </Activity>
-
-        <Activity mode={modoAba("historico")}>
-          <AbaHistorico
-            sessao={sessao}
-            dados={dados}
-            setDados={setDados}
-            setMensagem={setMensagem}
-            onImprimirHistorico={() => imprimirAlvo("historico")}
+            onImprimirHistorico={imprimirAlvo}
           />
         </Activity>
 
@@ -273,8 +268,8 @@ export default function ControleTi() {
           <Activity mode={modoAba("admin")}>
             <AbaAdmin
               sessao={sessao}
-              modelosToner={modelosToner}
-              setModelosToner={setModelosToner}
+              modelosProduto={modelosProduto}
+              setModelosProduto={setModelosProduto}
               setMensagem={setMensagem}
               setErro={setErro}
             />
