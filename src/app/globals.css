@@ -117,6 +117,7 @@ button, input, select { font: inherit; }
 
 .main-content { max-width: 1180px; margin: 22px auto 40px; padding: 0 18px; }
 .panel { display: grid; gap: 18px; }
+.panel > * { min-width: 0; }
 .section-switcher { display: flex; flex-wrap: wrap; gap: 8px; }
 .dashboard-intro h2 { margin: 4px 0; color: var(--heading); font-size: 24px; }
 .dashboard-intro p { margin: 0; color: var(--muted); font-size: 14px; }
