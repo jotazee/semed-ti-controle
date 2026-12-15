@@ -3,6 +3,7 @@
 import { Check, KeyRound, ShieldCheck } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
+import { chamarApi } from "@/components/auth/chamar-api";
 import type { Notificar } from "@/lib/controle-ti/sessao";
 
 const SENHA_MINIMA = 8;
@@ -15,22 +16,6 @@ type RecuperarSenhaProps = {
   /** Volta ao login; recebe a matrícula quando a senha foi redefinida. */
   onVoltar: (matriculaRedefinida?: string) => void;
 };
-
-async function chamarApi(caminho: string, corpo: unknown): Promise<{ mensagem: string }> {
-  let resposta: Response;
-  try {
-    resposta = await fetch(caminho, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(corpo),
-    });
-  } catch {
-    throw new Error("Sem conexão com o servidor. Verifique a internet e tente novamente.");
-  }
-  const dados = (await resposta.json().catch(() => ({}))) as { mensagem?: string; erro?: string };
-  if (!resposta.ok) throw new Error(dados.erro ?? "Não foi possível concluir o pedido.");
-  return { mensagem: dados.mensagem ?? "" };
-}
 
 export function RecuperarSenha({ erro, setErro, matriculaInicial, onVoltar }: RecuperarSenhaProps) {
   const [etapa, setEtapa] = useState<"matricula" | "codigo">("matricula");

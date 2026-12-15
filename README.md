@@ -26,6 +26,8 @@ O painel inicial resume alertas de estoque baixo e computadores pendentes, com a
 16. Execute [`supabase/migrations/20261214123500_seed_default_product_catalog.sql`](./supabase/migrations/20261214123500_seed_default_product_catalog.sql) para centralizar os modelos padrão de toner e cilindro, incluindo o toner OKI MC780 e os cilindros correspondentes a todos os toners do catálogo.
 17. Execute [`supabase/migrations/20261214124100_add_pc_repair_stages.sql`](./supabase/migrations/20261214124100_add_pc_repair_stages.sql) para registrar as datas das etapas de reparo e validar a sequência recebimento, reparo, conclusão e saída.
 18. Execute [`supabase/migrations/20261215120000_drop_legacy_toner_models.sql`](./supabase/migrations/20261215120000_drop_legacy_toner_models.sql) para remover a tabela antiga de modelos de toner depois de copiar seus registros para o catálogo compartilhado.
+18a. Execute [`supabase/migrations/20261216120000_add_self_signup_with_email_code.sql`](./supabase/migrations/20261216120000_add_self_signup_with_email_code.sql) para habilitar o cadastro com confirmação do e-mail por código (veja [Cadastro de novos usuários](#cadastro-de-novos-usuários)).
+18b. Depois que a versão com a tela **Cadastrar** estiver no ar, execute [`supabase/migrations/20261216120100_restrict_direct_access_requests.sql`](./supabase/migrations/20261216120100_restrict_direct_access_requests.sql) para que as solicitações só entrem pelo cadastro com código.
 19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
@@ -51,7 +53,7 @@ O painel inicial resume alertas de estoque baixo e computadores pendentes, com a
    where matricula = 'MATRICULA_ADMIN' and status = 'pendente';
    ```
 
-   A pessoa administradora verá a aba **Administração** no sistema. Para aprovar outros pedidos, primeiro crie a conta pelo painel **Authentication > Users** com o e-mail técnico `<matrícula>@<project-ref>.supabase.co`; depois use **Administração > Aprovar**. O sistema associa a conta existente à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
+   A pessoa administradora verá a aba **Administração** no sistema. Os demais pedidos chegam pela tela **Cadastrar** já com a conta de login criada (veja [Cadastro de novos usuários](#cadastro-de-novos-usuários)); basta usar **Administração > Aprovar**. O sistema associa a conta à matrícula do pedido. O botão **Rejeitar** registra a decisão sem apagar o pedido.
 
    Esse e-mail técnico não recebe mensagens; defina ou redefina a senha no Supabase e não a compartilhe por mensagem. Usuários ativos cadastrados em `usuarios_ti` podem usar o sistema; somente o perfil `admin` acessa as funções administrativas, protegidas também no banco.
 20. Copie `.env.example` para `.env.local` e preencha os valores da URL do projeto e da chave **publishable** disponíveis no painel Supabase:
@@ -63,11 +65,17 @@ O painel inicial resume alertas de estoque baixo e computadores pendentes, com a
 
    Não use nem compartilhe uma chave `service_role` ou outra chave secreta no navegador. O acesso às tabelas é limitado por políticas RLS a usuários autenticados. O arquivo `.env.local` não deve ser enviado ao Git.
 
+## Cadastro de novos usuários
+
+Na tela de login, **Cadastrar** pede nome completo, matrícula, e-mail e a senha que a pessoa quer usar. O sistema envia um código de 6 números para o e-mail informado; ao digitar o código, a conta de login é criada com essa senha e a solicitação aparece em **Administração**. Depois da aprovação, a pessoa entra com a matrícula e a senha que criou. Antes disso, a conta não acessa nenhum dado.
+
+O código vale 15 minutos, é aceito uma única vez e é bloqueado após 5 tentativas erradas. Cada matrícula pode pedir 1 código por minuto e 5 por hora, cada e-mail 5 por hora, e o sistema todo 60 por hora. Matrículas que já têm acesso ou cadastro aguardando aprovação são recusadas. As rotas `/api/cadastro/*` usam as mesmas variáveis da recuperação de senha.
+
 ## Recuperação de senha
 
 Na tela de login, **Esqueci minha senha** envia um código de 6 números para o e-mail de recuperação vinculado à matrícula. O código vale 15 minutos, é aceito uma única vez e é bloqueado após 5 tentativas erradas; cada matrícula pode pedir no máximo 1 código por minuto e 5 por hora. A resposta é a mesma para matrículas cadastradas ou não.
 
-O e-mail de recuperação é informado na solicitação de acesso (e copiado ao aprovar) ou cadastrado pelo próprio usuário no botão **E-mail** do cabeçalho. Quem não tiver e-mail cadastrado precisa pedir a troca de senha ao administrador.
+O e-mail de recuperação é o e-mail confirmado no cadastro (copiado ao aprovar) ou cadastrado pelo próprio usuário no botão **E-mail** do cabeçalho. Quem não tiver e-mail cadastrado precisa pedir a troca de senha ao administrador.
 
 As rotas `/api/recuperar-senha/*` rodam no servidor e precisam destas variáveis, configuradas na Vercel (e em `.env.local` para testar):
 

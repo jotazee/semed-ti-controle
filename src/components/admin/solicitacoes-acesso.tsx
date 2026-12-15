@@ -104,13 +104,13 @@ export function SolicitacoesAcesso({ sessao, setMensagem, setErro }: Solicitacoe
         </button>
       </div>
       <p className="admin-help">
-        Para aprovar, crie primeiro a conta em Supabase Authentication &gt; Users com o e-mail técnico mostrado. A senha é definida no Supabase, nunca neste painel. O e-mail de recuperação informado na solicitação é salvo no cadastro ao aprovar.
+        As solicitações chegam depois que a pessoa confirma o e-mail com o código enviado. A senha já foi criada por ela no cadastro: ao aprovar, ela passa a entrar com a matrícula e essa senha. Confira o nome e a matrícula antes de aprovar.
       </p>
       {erroLista && <p className="admin-error" role="alert">{erroLista}</p>}
       <TableWrap>
         <table>
           <thead>
-            <tr><th>Nome</th><th>Matrícula</th><th>E-mail de recuperação</th><th>Solicitada em</th><th>Ações</th></tr>
+            <tr><th>Nome</th><th>Matrícula</th><th>E-mail</th><th>Solicitada em</th><th>Ações</th></tr>
           </thead>
           <tbody>
             {carregando ? (
@@ -118,7 +118,6 @@ export function SolicitacoesAcesso({ sessao, setMensagem, setErro }: Solicitacoe
             ) : solicitacoes.length === 0 ? (
               <EmptyRow colSpan={5} text="Nenhuma solicitação pendente." />
             ) : solicitacoes.map((solicitacao) => {
-              const email = emailInternoDaMatricula(solicitacao.matricula);
               return (
                 <tr key={solicitacao.id}>
                   <td>{solicitacao.nome}</td>
@@ -127,13 +126,12 @@ export function SolicitacoesAcesso({ sessao, setMensagem, setErro }: Solicitacoe
                   <td>{new Date(solicitacao.criadaEm).toLocaleString("pt-BR")}</td>
                   <td>
                     <div className="admin-actions">
-                      <code>{email}</code>
                       <button
                         className="button success compact"
                         type="button"
                         disabled={emProcesso !== null}
                         onClick={() => {
-                          if (window.confirm(`A conta ${email} já foi criada no Supabase? Confirmar a aprovação dará acesso ao sistema.`)) {
+                          if (window.confirm(`Aprovar o acesso de ${solicitacao.nome} (matrícula ${solicitacao.matricula})? A pessoa poderá entrar no sistema.`)) {
                             void processar(solicitacao, "aprovar");
                           }
                         }}

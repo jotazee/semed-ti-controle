@@ -347,20 +347,6 @@ export async function carregarPerfilTI(
   };
 }
 
-export async function solicitarAcessoTI(
-  client: SupabaseClient,
-  nome: string,
-  matricula: string,
-  email: string,
-): Promise<void> {
-  const { error } = await client.rpc("solicitar_acesso_ti", {
-    p_nome: nome,
-    p_matricula: matricula,
-    p_email: email,
-  });
-  if (error) throw error;
-}
-
 /** Cadastra (ou troca) o e-mail que recebe os códigos de recuperação de senha do usuário atual. */
 export async function definirEmailRecuperacao(
   client: SupabaseClient,

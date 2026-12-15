@@ -19,6 +19,12 @@ type DatabaseRecuperacao = {
         Update: { encerrado_em?: string | null };
         Relationships: [];
       };
+      cadastros_pendentes: {
+        Row: { id: number; encerrado_em: string | null };
+        Insert: never;
+        Update: { encerrado_em?: string | null };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -29,6 +35,18 @@ type DatabaseRecuperacao = {
       consumir_codigo_recuperacao_senha: {
         Args: { p_matricula: string; p_codigo_hash: string };
         Returns: { codigo_id: number; user_id: string }[];
+      };
+      iniciar_cadastro_ti: {
+        Args: { p_nome: string; p_matricula: string; p_email: string; p_codigo_hash: string };
+        Returns: undefined;
+      };
+      confirmar_cadastro_ti: {
+        Args: { p_matricula: string; p_codigo_hash: string; p_email_interno: string };
+        Returns: { cadastro_id: number; nome: string; email: string; user_id_existente: string | null }[];
+      };
+      registrar_solicitacao_cadastro_ti: {
+        Args: { p_cadastro_id: number };
+        Returns: undefined;
       };
     };
     Enums: Record<string, never>;
@@ -108,6 +126,11 @@ export function hashCodigo(config: ConfiguracaoRecuperacao, matricula: string, c
   return createHmac("sha256", config.segredoCodigo).update(`${matricula}:${codigo}`).digest("hex");
 }
 
+/** E-mail técnico da conta de login, igual ao usado pela tela de login. */
+export function emailInternoDaMatricula(config: ConfiguracaoRecuperacao, matricula: string): string {
+  return `${matricula}@${new URL(config.supabaseUrl).hostname}`;
+}
+
 /** j***@dominio.com — usado apenas dentro do próprio e-mail enviado. */
 export function mascararEmail(email: string): string {
   const [usuario, dominio] = email.split("@");
@@ -122,35 +145,53 @@ function escaparHtml(texto: string): string {
     .replaceAll('"', "&quot;");
 }
 
+/** "recuperacao": troca de senha; "cadastro": confirmação do e-mail de um novo cadastro. */
+export type FinalidadeCodigo = "recuperacao" | "cadastro";
+
+const textosEmail: Record<FinalidadeCodigo, { assunto: string; acao: string; ignorar: string }> = {
+  recuperacao: {
+    assunto: "é o seu código de recuperação de senha",
+    acao: "redefinir a senha do",
+    ignorar: "Se você não pediu a troca de senha, ignore este e-mail: sua senha atual continua valendo.",
+  },
+  cadastro: {
+    assunto: "é o seu código de confirmação de cadastro",
+    acao: "confirmar o seu cadastro no",
+    ignorar: "Se você não pediu cadastro, ignore este e-mail: nenhuma conta será criada.",
+  },
+};
+
 export async function enviarEmailCodigo(
   config: ConfiguracaoRecuperacao,
   destino: { email: string; nome: string },
   codigo: string,
+  finalidade: FinalidadeCodigo = "recuperacao",
 ): Promise<void> {
   if (!config.smtp) {
     // Só chega aqui fora de produção (ver lerConfiguracao).
-    console.info(`[recuperar-senha] Código para ${mascararEmail(destino.email)}: ${codigo}`);
+    console.info(`[${finalidade}] Código para ${mascararEmail(destino.email)}: ${codigo}`);
     return;
   }
 
   const primeiroNome = destino.nome.split(" ")[0];
+  const textos = textosEmail[finalidade];
   const texto = [
     `Olá, ${primeiroNome}.`,
     "",
-    `Seu código para redefinir a senha do Controle do Setor de TI é: ${codigo}`,
+    `Seu código para ${textos.acao} Controle do Setor de TI é: ${codigo}`,
     "",
     "Ele vale por 15 minutos e só pode ser usado uma vez.",
-    "Se você não pediu a troca de senha, ignore este e-mail: sua senha atual continua valendo.",
+    textos.ignorar,
     "",
     "Secretaria Municipal de Educação — Setor de TI",
   ].join("\n");
   const html = `
     <div style="font-family:Arial,sans-serif;color:#151b24;max-width:480px">
       <p>Olá, ${escaparHtml(primeiroNome)}.</p>
-      <p>Seu código para redefinir a senha do <strong>Controle do Setor de TI</strong> é:</p>
+      <p>Seu código para ${textos.acao} <strong>Controle do Setor de TI</strong> é:</p>
       <p style="font-size:30px;font-weight:700;letter-spacing:6px;margin:18px 0">${codigo}</p>
       <p>Ele vale por 15 minutos e só pode ser usado uma vez.</p>
-      <p style="color:#5b6573;font-size:13px">Se você não pediu a troca de senha, ignore este e-mail: sua senha atual continua valendo.</p>
+      <p style="color:#5b6573;font-size:13px">${textos.ignorar}</p>
       <p style="color:#5b6573;font-size:13px">Secretaria Municipal de Educação — Setor de TI</p>
     </div>`;
 
@@ -169,7 +210,7 @@ export async function enviarEmailCodigo(
   await transporte.sendMail({
     from: smtp.remetente,
     to: destino.email,
-    subject: `${codigo} é o seu código de recuperação de senha`,
+    subject: `${codigo} ${textos.assunto}`,
     text: texto,
     html,
   });
