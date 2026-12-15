@@ -30,5 +30,6 @@ export type SolicitarAssinatura = (
   concluir: (dados: DadosAssinatura) => Promise<Recibo>,
 ) => void;
 
-export type HistoricoMovimentacao = "entradas" | "ajustes" | "saidas";
+/** "historico": extrato unificado da aba Histórico e Saldos; "saidas": histórico da aba Saída. */
+export type HistoricoMovimentacao = "historico" | "saidas";
 export type AlvoImpressao = HistoricoMovimentacao | "fechamento-mensal";

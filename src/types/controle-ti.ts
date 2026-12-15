@@ -1,4 +1,4 @@
-export type TabId = "cartuchos" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
+export type TabId = "cartuchos" | "historico" | "saidas" | "pcs-escolas" | "pcs-sede" | "admin";
 
 export type TipoSuprimento =
   | "Toner"

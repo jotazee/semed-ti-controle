@@ -94,9 +94,13 @@ Para voltar ao modo normal, remova `NEXT_PUBLIC_DEMO_MODE=true` de `.env.local` 
 
 Um leitor USB configurado como teclado pode preencher o código do fabricante nos campos de código. Se o toner estiver cadastrado, os dados são localizados; se não estiver, informe modelo e impressoras compatíveis e confira a prévia antes de confirmar a entrada. Para toners sem código do fabricante, **Gerar código interno** cria um identificador `TON-` e uma etiqueta Code 39 para impressão. O cadastro e a movimentação só são gravados após a confirmação.
 
+## Entrada rápida e histórico
+
+A aba **Estoque** traz só o formulário de entrada: bipe o código (o produto cadastrado é preenchido automaticamente), informe a quantidade e o entregador e confirme com o botão ou com **F2**. O último item lançado aparece abaixo do formulário. A aba **Histórico e Saldos** reúne os totais em estoque, o saldo por produto com status (**Crítico** até 1 un., **Alerta** de 2 a 3 un., **Estável** a partir de 4 un.) e o extrato único de entradas, saídas e ajustes, com filtros por tipo e período e impressão.
+
 ## Correção de estoque
 
-Use **Correção de estoque** na aba **Estoque** para remover quantidade lançada a mais sem registrar uma entrega. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
+Use **Ajustar Saldo** na aba **Histórico e Saldos** para remover quantidade lançada a mais sem registrar uma entrega. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
 
 ## Importar dados antigos do navegador
 

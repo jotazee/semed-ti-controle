@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   Building2,
   Check,
+  History,
   School,
   ShieldCheck,
   X,
@@ -15,6 +16,7 @@ import { AbaAdmin } from "@/components/admin/aba-admin";
 import { LoginPage } from "@/components/auth/login-page";
 import { AbaEstoque } from "@/components/estoque/aba-estoque";
 import { FechamentoMensal } from "@/components/fechamento/fechamento-mensal";
+import { AbaHistorico } from "@/components/historico/aba-historico";
 import { BannerModo, CartaoMigracao } from "@/components/layout/avisos-sistema";
 import { ModalEmailRecuperacao } from "@/components/layout/modal-email-recuperacao";
 import { Topbar } from "@/components/layout/topbar";
@@ -131,6 +133,7 @@ export default function ControleTi() {
 
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
     { id: "cartuchos", label: "Estoque", icon: <Archive size={18} /> },
+    { id: "historico", label: "Histórico e Saldos", icon: <History size={18} /> },
     { id: "saidas", label: "Saída", icon: <ArrowDownToLine size={18} /> },
     { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={18} /> },
     { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
@@ -215,7 +218,16 @@ export default function ControleTi() {
             setMensagem={setMensagem}
             setErro={setErro}
             onImprimirEtiqueta={imprimirEtiqueta}
-            onImprimirHistorico={imprimirAlvo}
+          />
+        </Activity>
+
+        <Activity mode={modoAba("historico")}>
+          <AbaHistorico
+            sessao={sessao}
+            dados={dados}
+            setDados={setDados}
+            setMensagem={setMensagem}
+            onImprimirHistorico={() => imprimirAlvo("historico")}
           />
         </Activity>
 
