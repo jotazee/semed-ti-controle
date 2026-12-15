@@ -80,7 +80,7 @@ export default function ControleTi() {
       const reciboGerado = await pedidoAssinatura.concluir(dadosAssinatura);
       imprimirRecibo(reciboGerado);
       setPedidoAssinatura(null);
-      setMensagem("Entrega confirmada e comprovante pronto.");
+      setMensagem("Distribuição confirmada e comprovante pronto.");
     } catch (saveError) {
       setErro(mensagemErro(saveError, "Não foi possível salvar a devolução no Supabase."));
     }
@@ -134,7 +134,7 @@ export default function ControleTi() {
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
     { id: "inicio", label: "Início", icon: <LayoutDashboard size={18} /> },
     { id: "cartuchos", label: "Estoque", icon: <Archive size={18} /> },
-    { id: "saidas", label: "Saída", icon: <ArrowDownToLine size={18} /> },
+    { id: "saidas", label: "Distribuição", icon: <ArrowDownToLine size={18} /> },
     { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={18} /> },
     { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
     ...(ehAdmin

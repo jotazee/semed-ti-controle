@@ -107,7 +107,7 @@ export function AjusteEstoque({ sessao, cartuchos, setDados, setMensagem, setErr
         <MinusCircle size={24} />
       </div>
       <p className="field-hint">
-        Use para corrigir o saldo sem registrar uma entrega. O motivo fica no histórico de ajustes.
+        Use para corrigir o saldo sem registrar uma distribuição. O motivo fica no histórico de ajustes.
       </p>
       <form onSubmit={confirmarAjusteEstoque}>
         <div className="form-grid pc-grid">

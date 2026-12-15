@@ -1,13 +1,13 @@
 # SEMED - Controle do Setor de TI
 
-Aplicação para controlar o estoque e a saída de cartuchos, além do recebimento e da devolução de computadores. Os registros são compartilhados entre usuários autenticados pelo Supabase, com identificação de quem fez cada operação.
+Aplicação para controlar o estoque e a distribuição de suprimentos, além do recebimento e da devolução de computadores. Os registros são compartilhados entre usuários autenticados pelo Supabase, com identificação de quem fez cada operação.
 
 ## Configuração do Supabase
 
 1. Crie um projeto Supabase. O plano gratuito pode ter limites de uso e de disponibilidade; confira as condições atuais no painel do serviço.
 2. No **SQL Editor** do projeto, execute o conteúdo de [`supabase/migrations/20261209161500_create_ti_control_tables.sql`](./supabase/migrations/20261209161500_create_ti_control_tables.sql). Isso cria as tabelas principais, as políticas de segurança e as funções transacionais usadas pela aplicação.
-3. Execute [`supabase/migrations/20261209170000_create_unidades_escolares.sql`](./supabase/migrations/20261209170000_create_unidades_escolares.sql) para cadastrar as unidades da planilha, disponíveis como sugestões no campo **Unidade Escolar** da aba **Saída**.
-4. Execute [`supabase/migrations/20261210102500_add_user_audit.sql`](./supabase/migrations/20261210102500_add_user_audit.sql) para registrar a conta responsável pelas saídas e chamados, e manter o histórico de cada entrada de cartucho.
+3. Execute [`supabase/migrations/20261209170000_create_unidades_escolares.sql`](./supabase/migrations/20261209170000_create_unidades_escolares.sql) para cadastrar as unidades da planilha, disponíveis como sugestões no campo **Unidade Escolar** da aba **Distribuição**.
+4. Execute [`supabase/migrations/20261210102500_add_user_audit.sql`](./supabase/migrations/20261210102500_add_user_audit.sql) para registrar a conta responsável pelas distribuições e chamados, e manter o histórico de cada entrada de cartucho.
 5. Execute [`supabase/migrations/20261210104800_add_matricula_login.sql`](./supabase/migrations/20261210104800_add_matricula_login.sql) para habilitar o login por matrícula e vincular o nome autorizado aos registros.
 6. Execute [`supabase/migrations/20261210112300_add_ti_access_requests.sql`](./supabase/migrations/20261210112300_add_ti_access_requests.sql) para habilitar pedidos de acesso enviados diretamente ao Supabase. O formulário recebe somente nome e matrícula; não cria conta nem senha e não concede acesso automaticamente.
 7. Execute [`supabase/migrations/20261210114000_add_admin_access_management.sql`](./supabase/migrations/20261210114000_add_admin_access_management.sql) para habilitar o perfil de administrador e as funções protegidas de aprovação.
@@ -90,7 +90,7 @@ Use **Tema escuro** no cabeçalho para alternar a aparência. A escolha fica sal
 
 ## Testar leitor sem gravar dados
 
-O arquivo `.env.local` pode conter `NEXT_PUBLIC_DEMO_MODE=true` para abrir todas as abas em modo de demonstração, sem login ou conexão com o Supabase. Inicie o projeto com `npm run dev` e acesse http://localhost:3000. Use o leitor na etiqueta de demonstração exibida na tela; o código `TON-000000001` localiza um toner de exemplo. Entradas, saídas, ajustes, devoluções e alterações nos cadastros de computadores afetam apenas a tela atual e são descartados ao recarregar. Esse modo não grava no Supabase nem no armazenamento local do navegador.
+O arquivo `.env.local` pode conter `NEXT_PUBLIC_DEMO_MODE=true` para abrir todas as abas em modo de demonstração, sem login ou conexão com o Supabase. Inicie o projeto com `npm run dev` e acesse http://localhost:3000. Use o leitor na etiqueta de demonstração exibida na tela; o código `TON-000000001` localiza um toner de exemplo. Entradas, distribuições, ajustes, devoluções e alterações nos cadastros de computadores afetam apenas a tela atual e são descartados ao recarregar. Esse modo não grava no Supabase nem no armazenamento local do navegador.
 
 Para voltar ao modo normal, remova `NEXT_PUBLIC_DEMO_MODE=true` de `.env.local` e reinicie o servidor.
 
@@ -100,7 +100,7 @@ Um leitor USB configurado como teclado pode preencher o código do fabricante no
 
 ## Correção de estoque
 
-Use **Correção de estoque** na aba **Estoque** para remover quantidade lançada a mais sem registrar uma entrega. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
+Use **Correção de estoque** na aba **Estoque** para remover quantidade lançada a mais sem registrar uma distribuição. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
 
 ## Importar dados antigos do navegador
 

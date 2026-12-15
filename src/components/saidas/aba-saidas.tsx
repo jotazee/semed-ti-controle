@@ -1,7 +1,7 @@
 "use client";
 
 import { PenLine, Printer } from "lucide-react";
-import { useState } from "react";
+import { Activity, useState } from "react";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
 import { agora } from "@/lib/controle-ti/datas";
 import { criarDescritorHistorico, descreverProduto } from "@/lib/controle-ti/produtos";
@@ -13,6 +13,8 @@ import type {
 } from "@/lib/controle-ti/sessao";
 import { carregarDados, salvarSaida } from "@/services/supabase";
 import type { Cartucho, Recibo, SaidaCartucho } from "@/types/controle-ti";
+
+type SecaoDistribuicao = "registrar" | "historico";
 
 type AbaSaidasProps = {
   sessao: SessaoTI;
@@ -37,6 +39,7 @@ export function AbaSaidas({
   onReimprimir,
   onImprimirHistorico,
 }: AbaSaidasProps) {
+  const [secaoAtiva, setSecaoAtiva] = useState<SecaoDistribuicao>("registrar");
   const [saidaCodigo, setSaidaCodigo] = useState("");
   const [saidaProdutoCodigo, setSaidaProdutoCodigo] = useState("");
   const [saidaLocalTipo, setSaidaLocalTipo] = useState("Unidade Escolar");
@@ -148,106 +151,129 @@ export function AbaSaidas({
 
   return (
     <section className="panel">
-      <div className="card">
-        <div className="card-heading">
-          <div><span className="eyebrow">Entrega</span><h2>Saída por código de barras</h2></div>
-          <PenLine size={24} />
-        </div>
-        <div className="form-grid">
-          <div className="field">
-            <label htmlFor="saidaCodigo">Código do produto</label>
-            <input id="saidaCodigo" value={saidaCodigo} onChange={(e) => buscarCartucho(e.target.value)} placeholder="Bipe o produto" />
-          </div>
-          <div className="field">
-            <label htmlFor="saidaProdutoCodigo">Produto identificado</label>
-            <select
-              id="saidaProdutoCodigo"
-              value={saidaProdutoCodigo}
-              onChange={(event) => {
-                setSaidaProdutoCodigo(event.target.value);
-                setSaidaCodigo(event.target.value);
-              }}
-            >
-              <option value="">Selecione ou bipe um produto</option>
-              {cartuchos.map((item) => (
-                <option key={item.codigo} value={item.codigo}>
-                  {descreverProduto(item.tipo, item.cor, item.modelo)} ({item.codigo}) — saldo {item.estoque}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="saidaLocal">Destino</label>
-            <select
-              id="saidaLocal"
-              value={saidaLocalTipo}
-              onChange={(event) => {
-                if (event.target.value !== saidaLocalTipo) setSaidaDestino("");
-                setSaidaLocalTipo(event.target.value);
-              }}
-            >
-              <option>Unidade Escolar</option><option>Sede da SEMED</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="saidaDestino">{destinoEscolar ? "Unidade Escolar" : "Setor da SEMED"}</label>
-            <input
-              id="saidaDestino"
-              list={destinoEscolar ? "saidaUnidades" : undefined}
-              value={saidaDestino}
-              onChange={(event) => setSaidaDestino(event.target.value)}
-              placeholder={
-                destinoEscolar
-                  ? "Digite para filtrar uma unidade escolar..."
-                  : "Digite o setor da SEMED..."
-              }
-            />
-            {destinoEscolar && (
-              <datalist id="saidaUnidades">
-                {unidades.map((unidade) => <option key={unidade} value={unidade} />)}
-              </datalist>
-            )}
-          </div>
-          <div className="field field-small">
-            <label htmlFor="saidaQtd">Quantidade</label>
-            <input id="saidaQtd" type="number" min={1} value={saidaQtd} onChange={(e) => setSaidaQtd(Number(e.target.value))} />
-          </div>
-        </div>
-        <button className="button success" type="button" onClick={prepararSaida}>Registrar saída e coletar assinatura</button>
-      </div>
+      <nav className="section-switcher" aria-label="Seções de distribuição">
+        <button
+          className={`button compact ${secaoAtiva === "registrar" ? "primary" : "secondary"}`}
+          type="button"
+          aria-pressed={secaoAtiva === "registrar"}
+          onClick={() => setSecaoAtiva("registrar")}
+        >
+          Registrar distribuição
+        </button>
+        <button
+          className={`button compact ${secaoAtiva === "historico" ? "primary" : "secondary"}`}
+          type="button"
+          aria-pressed={secaoAtiva === "historico"}
+          onClick={() => setSecaoAtiva("historico")}
+        >
+          Histórico de distribuições
+        </button>
+      </nav>
 
-      <div className="card movement-history-card" data-movement-print="saidas">
-        <div className="card-heading">
-          <div><span className="eyebrow">Histórico</span><h2>Saídas registradas</h2></div>
-          <button className="button secondary compact movement-print-button" type="button" onClick={onImprimirHistorico}>
-            <Printer size={16} /> Imprimir histórico
-          </button>
+      <Activity mode={secaoAtiva === "registrar" ? "visible" : "hidden"}>
+        <div className="card">
+          <div className="card-heading">
+            <div><span className="eyebrow">Distribuição</span><h2>Registrar distribuição de suprimentos</h2></div>
+            <PenLine size={24} />
+          </div>
+          <div className="form-grid">
+            <div className="field">
+              <label htmlFor="saidaCodigo">Código do produto</label>
+              <input id="saidaCodigo" value={saidaCodigo} onChange={(e) => buscarCartucho(e.target.value)} placeholder="Bipe o produto" />
+            </div>
+            <div className="field">
+              <label htmlFor="saidaProdutoCodigo">Produto identificado</label>
+              <select
+                id="saidaProdutoCodigo"
+                value={saidaProdutoCodigo}
+                onChange={(event) => {
+                  setSaidaProdutoCodigo(event.target.value);
+                  setSaidaCodigo(event.target.value);
+                }}
+              >
+                <option value="">Selecione ou bipe um produto</option>
+                {cartuchos.map((item) => (
+                  <option key={item.codigo} value={item.codigo}>
+                    {descreverProduto(item.tipo, item.cor, item.modelo)} ({item.codigo}) — saldo {item.estoque}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="saidaLocal">Destino</label>
+              <select
+                id="saidaLocal"
+                value={saidaLocalTipo}
+                onChange={(event) => {
+                  if (event.target.value !== saidaLocalTipo) setSaidaDestino("");
+                  setSaidaLocalTipo(event.target.value);
+                }}
+              >
+                <option>Unidade Escolar</option><option>Sede da SEMED</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="saidaDestino">{destinoEscolar ? "Unidade Escolar" : "Setor da SEMED"}</label>
+              <input
+                id="saidaDestino"
+                list={destinoEscolar ? "saidaUnidades" : undefined}
+                value={saidaDestino}
+                onChange={(event) => setSaidaDestino(event.target.value)}
+                placeholder={
+                  destinoEscolar
+                    ? "Digite para filtrar uma unidade escolar..."
+                    : "Digite o setor da SEMED..."
+                }
+              />
+              {destinoEscolar && (
+                <datalist id="saidaUnidades">
+                  {unidades.map((unidade) => <option key={unidade} value={unidade} />)}
+                </datalist>
+              )}
+            </div>
+            <div className="field field-small">
+              <label htmlFor="saidaQtd">Quantidade</label>
+              <input id="saidaQtd" type="number" min={1} value={saidaQtd} onChange={(e) => setSaidaQtd(Number(e.target.value))} />
+            </div>
+          </div>
+          <button className="button success" type="button" onClick={prepararSaida}>Registrar distribuição e coletar assinatura</button>
         </div>
-        <TableWrap>
-          <table>
-            <thead><tr><th>Data/Hora</th><th>Produto</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebido por</th><th>Registrado por</th><th>Ação</th></tr></thead>
-            <tbody>
-              {saidas.length === 0 ? <EmptyRow colSpan={9} text="Nenhuma saída registrada." /> : saidas.map((saida) => (
-                <tr key={saida.id}>
-                  <td>{saida.data}</td>
-                  <td>{descreverProdutoHistorico(saida.codigo, saida.modelo)}</td>
-                  <td>{saida.localTipo}</td>
-                  <td>{saida.destino}</td>
-                  <td>{saida.impressoraUso}</td>
-                  <td>{saida.qtd}</td>
-                  <td>{saida.recebedor}</td>
-                  <td>{saida.registradoPorNome ?? "Não registrado"}</td>
-                  <td>
-                    <button className="icon-button" type="button" onClick={() => onReimprimir(saida.recibo)} title="Reimprimir">
-                      <Printer size={16} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TableWrap>
-      </div>
+      </Activity>
+
+      <Activity mode={secaoAtiva === "historico" ? "visible" : "hidden"}>
+        <div className="card movement-history-card" data-movement-print="saidas">
+          <div className="card-heading">
+            <div><span className="eyebrow">Histórico</span><h2>Histórico de distribuições</h2></div>
+            <button className="button secondary compact movement-print-button" type="button" onClick={onImprimirHistorico}>
+              <Printer size={16} /> Imprimir histórico
+            </button>
+          </div>
+          <TableWrap>
+            <table>
+              <thead><tr><th>Data/Hora</th><th>Produto</th><th>Local</th><th>Escola / Setor</th><th>Impressora</th><th>Qtd.</th><th>Recebido por</th><th>Registrado por</th><th>Ação</th></tr></thead>
+              <tbody>
+                {saidas.length === 0 ? <EmptyRow colSpan={9} text="Nenhuma distribuição registrada." /> : saidas.map((saida) => (
+                  <tr key={saida.id}>
+                    <td>{saida.data}</td>
+                    <td>{descreverProdutoHistorico(saida.codigo, saida.modelo)}</td>
+                    <td>{saida.localTipo}</td>
+                    <td>{saida.destino}</td>
+                    <td>{saida.impressoraUso}</td>
+                    <td>{saida.qtd}</td>
+                    <td>{saida.recebedor}</td>
+                    <td>{saida.registradoPorNome ?? "Não registrado"}</td>
+                    <td>
+                      <button className="icon-button" type="button" onClick={() => onReimprimir(saida.recibo)} title="Reimprimir">
+                        <Printer size={16} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TableWrap>
+        </div>
+      </Activity>
     </section>
   );
 }

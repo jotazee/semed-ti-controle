@@ -115,7 +115,7 @@ button, input, select { font: inherit; }
 
 .main-content { max-width: 1180px; margin: 22px auto 40px; padding: 0 18px; }
 .panel { display: grid; gap: 18px; }
-.stock-section-tabs { display: flex; flex-wrap: wrap; gap: 8px; }
+.section-switcher { display: flex; flex-wrap: wrap; gap: 8px; }
 .dashboard-intro h2 { margin: 4px 0; color: var(--heading); font-size: 24px; }
 .dashboard-intro p { margin: 0; color: var(--muted); font-size: 14px; }
 .dashboard-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
@@ -526,7 +526,7 @@ th { background: var(--table-heading); color: var(--heading); font-size: 12px; }
   .migration-actions .button { flex: 1; }
   .tabs { padding: 0 8px; }
   .tab { padding: 0 11px; }
-  .stock-section-tabs .button { flex: 1 1 calc(50% - 8px); }
+  .section-switcher .button { flex: 1 1 calc(50% - 8px); }
   .main-content { margin-top: 14px; padding: 0 10px; }
   .card { padding: 14px; }
   .monthly-retention-heading, .monthly-retention-error { align-items: stretch; flex-direction: column; }

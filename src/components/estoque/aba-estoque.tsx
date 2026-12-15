@@ -44,7 +44,7 @@ export function AbaEstoque({
 
   return (
     <section className="panel">
-      <nav className="stock-section-tabs" aria-label="Seções do estoque">
+      <nav className="section-switcher" aria-label="Seções do estoque">
         {secoesEstoque.map((secao) => (
           <button
             key={secao.id}
