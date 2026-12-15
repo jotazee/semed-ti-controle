@@ -117,24 +117,24 @@ export function LoginPage({
       />
       <section className="login-card" aria-label="Acesso ao Controle do Setor de TI">
         <div className="login-brand-panel">
-          <div className="login-crest-shell">
-            <Image
-              src="/brasao-sao-pedro-da-aldeia.png"
-              alt="Brasão de São Pedro da Aldeia"
-              width={64}
-              height={64}
-              className="login-crest"
-            />
-          </div>
-          <p className="login-brand-kicker">Prefeitura Municipal de São Pedro da Aldeia</p>
-          <h1>Secretaria Municipal de Educação</h1>
-          <p className="login-brand-copy">
-            Gestão de equipamentos, estoque e chamados de tecnologia em um só lugar.
-          </p>
-          <div className="login-restricted">
-            <ShieldCheck size={18} aria-hidden="true" />
-            <span>Acesso exclusivo à equipe autorizada de TI</span>
-          </div>
+          <Image
+            src="/login-arte-semed.jpg"
+            alt=""
+            aria-hidden="true"
+            fill
+            loading="eager"
+            sizes="(max-width: 760px) 100vw, 480px"
+            className="login-brand-backdrop"
+          />
+          <Image
+            src="/login-arte-semed.jpg"
+            alt="Prefeitura Municipal de São Pedro da Aldeia, Secretaria Municipal de Educação: gestão de equipamentos e controle de estoque, em um só lugar. Acesso exclusivo à equipe autorizada de TI."
+            fill
+            loading="eager"
+            fetchPriority="high"
+            sizes="(max-width: 760px) 100vw, 480px"
+            className="login-brand-art"
+          />
         </div>
 
         <section className="login-form-panel" aria-labelledby="login-title">
