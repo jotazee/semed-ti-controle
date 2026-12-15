@@ -28,6 +28,7 @@ O painel inicial resume alertas de estoque baixo e computadores pendentes, com a
 18. Execute [`supabase/migrations/20261215120000_drop_legacy_toner_models.sql`](./supabase/migrations/20261215120000_drop_legacy_toner_models.sql) para remover a tabela antiga de modelos de toner depois de copiar seus registros para o catálogo compartilhado.
 18a. Execute [`supabase/migrations/20261216120000_add_self_signup_with_email_code.sql`](./supabase/migrations/20261216120000_add_self_signup_with_email_code.sql) para habilitar o cadastro com confirmação do e-mail por código (veja [Cadastro de novos usuários](#cadastro-de-novos-usuários)).
 18b. Depois que a versão com a tela **Cadastrar** estiver no ar, execute [`supabase/migrations/20261216120100_restrict_direct_access_requests.sql`](./supabase/migrations/20261216120100_restrict_direct_access_requests.sql) para que as solicitações só entrem pelo cadastro com código.
+18c. Execute [`supabase/migrations/20261216150000_add_product_editing.sql`](./supabase/migrations/20261216150000_add_product_editing.sql) para permitir **Editar** produtos no Inventário (tipo, modelo, cor e saldo para mais ou para menos), com cada edição registrada no histórico de ajustes.
 19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
