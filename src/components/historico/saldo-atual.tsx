@@ -32,7 +32,7 @@ export function SaldoAtual({ cartuchos, onAjustarSaldo }: SaldoAtualProps) {
     .filter((item) => !filtroTipo || item.tipo === filtroTipo)
     .filter((item) =>
       !termo ||
-      normalizar([item.codigo, item.tipo, item.cor ?? "", item.modelo, item.impressora].join(" ")).includes(termo),
+      normalizar([item.codigo, item.tipo, item.cor ?? "", item.modelo].join(" ")).includes(termo),
     )
     .sort((a, b) => a.modelo.localeCompare(b.modelo, "pt-BR"));
 
@@ -47,7 +47,7 @@ export function SaldoAtual({ cartuchos, onAjustarSaldo }: SaldoAtualProps) {
               type="search"
               value={busca}
               onChange={(event) => setBusca(event.target.value)}
-              placeholder="Pesquisar modelo, compatibilidade..."
+              placeholder="Pesquisar código ou modelo..."
               aria-label="Pesquisar produtos"
             />
           </label>
@@ -73,7 +73,6 @@ export function SaldoAtual({ cartuchos, onAjustarSaldo }: SaldoAtualProps) {
               <th>Tipo</th>
               <th>Cor</th>
               <th>Produto / Modelo</th>
-              <th>Impressoras compatíveis</th>
               <th>Saldo atual</th>
               <th>Última entrada</th>
               <th>Status</th>
@@ -82,7 +81,7 @@ export function SaldoAtual({ cartuchos, onAjustarSaldo }: SaldoAtualProps) {
           <tbody>
             {filtrados.length === 0 ? (
               <EmptyRow
-                colSpan={8}
+                colSpan={7}
                 text={cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado com esses filtros."}
               />
             ) : filtrados.map((item) => {
@@ -93,7 +92,6 @@ export function SaldoAtual({ cartuchos, onAjustarSaldo }: SaldoAtualProps) {
                   <td>{item.tipo}</td>
                   <td>{item.cor ?? "—"}</td>
                   <td><strong>{item.modelo}</strong></td>
-                  <td className="wrap-cell">{item.impressora || "—"}</td>
                   <td><strong>{item.estoque} un.</strong></td>
                   <td>{item.ultimaEntrada}</td>
                   <td><span className={`status-badge ${status}`}>{rotuloStatus[status]}</span></td>
