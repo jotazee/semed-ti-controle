@@ -92,11 +92,11 @@ Uma entrada de produto já cadastrado acrescenta a quantidade ao saldo e cria um
 1. Na área **Distribuição**, abra **Registrar distribuição** e leia ou informe o código de um produto já cadastrado.
 2. Confira o produto identificado e o saldo disponível.
 3. Informe quantidade, destino e demais dados solicitados.
-4. Prepare a operação e colete a assinatura de recebimento antes de confirmar.
+4. Prepare a operação e informe quem está recebendo (nome e, se quiser, matrícula ou CPF) antes de confirmar.
 
 O sistema impede distribuir uma quantidade maior que o saldo disponível. Para um código desconhecido, cadastre primeiro o produto na área de estoque.
 
-As distribuições atualizam o estoque e ficam associadas à conta autenticada. O comprovante de entrega pode ser impresso e reimpresso na subaba **Histórico de distribuições**. No tema escuro, a área de assinatura permanece branca para facilitar a leitura.
+As distribuições atualizam o estoque e ficam associadas à conta autenticada. O comprovante de entrega pode ser impresso e reimpresso na subaba **Histórico de distribuições**.
 
 ## Correções de estoque
 
@@ -132,7 +132,7 @@ O relatório reúne entradas, distribuições e correções, incluindo produto, 
 
 ## Computadores recebidos e devolvidos
 
-As áreas de computadores das escolas e da sede têm subabas para registrar entradas e consultar o histórico. Elas registram equipamentos recebidos, seu patrimônio, defeito e situação. O fluxo acompanha as etapas **Recebido**, **Em reparo**, **Concluído** e **Entregue**. No histórico, use **Iniciar reparo**, **Marcar concluído** e, por fim, **Registrar saída**; cada etapa fica visível com sua data. A saída identifica quem recebeu, coleta a assinatura e permite imprimir o comprovante. Essas operações não alteram o estoque de suprimentos.
+As áreas de computadores das escolas e da sede têm subabas para registrar entradas e consultar o histórico. Elas registram equipamentos recebidos, seu patrimônio, defeito e situação. O fluxo acompanha as etapas **Recebido**, **Em reparo**, **Concluído** e **Entregue**. No histórico, use **Iniciar reparo**, **Marcar concluído** e, por fim, **Registrar saída**; cada etapa fica visível com sua data. A saída identifica quem recebeu (nome e, se quiser, matrícula ou CPF) e permite imprimir o comprovante. Essas operações não alteram o estoque de suprimentos.
 
 Nas listas, pesquise por escola/setor, patrimônio ou defeito e filtre pela etapa. O painel inicial resume quantos computadores estão recebidos, em reparo ou aguardando retirada.
 

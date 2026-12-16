@@ -14,7 +14,10 @@ export function ReciboImpressao({ recibo }: { recibo: Recibo }) {
       <hr />
       <p><strong>Recebido por:</strong> {recibo.recebedor}</p>
       <p><strong>Matrícula/CPF:</strong> {recibo.documento || "-"}</p>
-      <div className="print-signature"><Image src={recibo.assinatura} alt="Assinatura de quem recebeu" width={180} height={65} unoptimized /><p>Assinatura de quem recebeu</p></div>
+      {/* Só comprovantes antigos têm assinatura desenhada; os novos saem sem ela. */}
+      {recibo.assinatura && (
+        <div className="print-signature"><Image src={recibo.assinatura} alt="Assinatura de quem recebeu" width={180} height={65} unoptimized /><p>Assinatura de quem recebeu</p></div>
+      )}
     </div>
   );
 }

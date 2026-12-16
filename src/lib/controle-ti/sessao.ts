@@ -21,10 +21,11 @@ export type SetDados = Dispatch<SetStateAction<ControleData>>;
 export type DadosAssinatura = {
   recebedor: string;
   documento: string;
+  /** Sempre vazia: a assinatura deixou de ser coletada, mas a coluna continua no banco. */
   assinatura: string;
 };
 
-/** Abre o modal de assinatura; `concluir` grava a operação e devolve o comprovante a imprimir. */
+/** Abre a janela de dados de recebimento; `concluir` grava a operação e devolve o comprovante a imprimir. */
 export type SolicitarAssinatura = (
   resumo: string,
   concluir: (dados: DadosAssinatura) => Promise<Recibo>,

@@ -236,7 +236,7 @@ export function AbaSaidas({
               <input id="saidaQtd" type="number" min={1} value={saidaQtd} onChange={(e) => setSaidaQtd(Number(e.target.value))} />
             </div>
           </div>
-          <button className="button success" type="button" onClick={prepararSaida}>Registrar distribuição e coletar assinatura</button>
+          <button className="button success" type="button" onClick={prepararSaida}>Registrar distribuição</button>
         </div>
       </Activity>
 
