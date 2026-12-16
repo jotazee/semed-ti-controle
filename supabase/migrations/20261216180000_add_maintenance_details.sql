@@ -41,7 +41,7 @@ ordenados as (
         when data_entrada ~ '^\d{1,2}/\d{1,2}/\d{4}, \d{1,2}:\d{2}:\d{2}$'
           then pg_catalog.to_timestamp(data_entrada, 'DD/MM/YYYY, HH24:MI:SS')
         when data_entrada ~ '^\d{1,2}/\d{1,2}/\d{4}'
-          then pg_catalog.to_timestamp(pg_catalog.substring(data_entrada from '^\d{1,2}/\d{1,2}/\d{4}'), 'DD/MM/YYYY')
+          then pg_catalog.to_timestamp(pg_catalog.substring(data_entrada, '^\d{1,2}/\d{1,2}/\d{4}'), 'DD/MM/YYYY')
       end as quando
     from existentes
     order by quando nulls first, id
