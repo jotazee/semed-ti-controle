@@ -3,11 +3,10 @@
 import {
   Archive,
   ArrowDownToLine,
-  Building2,
   Check,
   LayoutDashboard,
-  School,
   ShieldCheck,
+  Wrench,
   X,
 } from "lucide-react";
 import { Activity, useState } from "react";
@@ -20,7 +19,7 @@ import { FechamentoMensal } from "@/components/fechamento/fechamento-mensal";
 import { BannerModo, CartaoMigracao } from "@/components/layout/avisos-sistema";
 import { ModalEmailRecuperacao } from "@/components/layout/modal-email-recuperacao";
 import { Topbar } from "@/components/layout/topbar";
-import { AbaPcsEscolas, AbaPcsSede } from "@/components/pcs/abas-pcs";
+import { AbaManutencao } from "@/components/manutencao/aba-manutencao";
 import { ModalAssinatura } from "@/components/recibos/modal-assinatura";
 import { ReciboImpressao } from "@/components/recibos/recibo-impressao";
 import { AbaSaidas } from "@/components/saidas/aba-saidas";
@@ -136,8 +135,7 @@ export default function ControleTi() {
     { id: "inicio", label: "Início", icon: <LayoutDashboard size={16} /> },
     { id: "cartuchos", label: "Estoque", icon: <Archive size={16} /> },
     { id: "saidas", label: "Distribuição", icon: <ArrowDownToLine size={16} /> },
-    { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={16} /> },
-    { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={16} /> },
+    { id: "manutencao", label: "Manutenção", icon: <Wrench size={16} /> },
     ...(ehAdmin
       ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={16} /> }]
       : []),
@@ -242,22 +240,12 @@ export default function ControleTi() {
           />
         </Activity>
 
-        <Activity mode={modoAba("pcs-escolas")}>
-          <AbaPcsEscolas
+        <Activity mode={modoAba("manutencao")}>
+          <AbaManutencao
             sessao={sessao}
-            pcs={dados.pcEscolas}
-            setDados={setDados}
-            setMensagem={setMensagem}
-            setErro={setErro}
-            solicitarAssinatura={solicitarAssinatura}
-            onReimprimir={imprimirRecibo}
-          />
-        </Activity>
-
-        <Activity mode={modoAba("pcs-sede")}>
-          <AbaPcsSede
-            sessao={sessao}
-            pcs={dados.pcSede}
+            pcEscolas={dados.pcEscolas}
+            pcSede={dados.pcSede}
+            unidades={unidades}
             setDados={setDados}
             setMensagem={setMensagem}
             setErro={setErro}

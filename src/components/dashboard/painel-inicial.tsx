@@ -23,7 +23,6 @@ export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
       patrimonio: pc.patrimonio,
       dataEntrada: pc.dataEntrada,
       etapa: obterEtapaPc(pc),
-      aba: "pcs-escolas" as const,
     })),
     ...dados.pcSede.map((pc) => ({
       id: pc.id,
@@ -31,7 +30,6 @@ export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
       patrimonio: pc.patrimonio,
       dataEntrada: pc.dataEntrada,
       etapa: obterEtapaPc(pc),
-      aba: "pcs-sede" as const,
     })),
   ];
   const pendencias = computadores
@@ -123,7 +121,7 @@ export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
           {pendencias.length ? (
             <ul className="dashboard-list">
               {pendencias.slice(0, 8).map((pc) => (
-                <li key={`${pc.aba}:${pc.id}`}>
+                <li key={pc.id}>
                   <div>
                     <strong>{pc.local} — {pc.patrimonio}</strong>
                     <small>{pc.etapa}</small>
@@ -131,7 +129,7 @@ export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
                   <button
                     className="button compact secondary"
                     type="button"
-                    onClick={() => onAbrirAba(pc.aba)}
+                    onClick={() => onAbrirAba("manutencao")}
                   >
                     Abrir
                   </button>

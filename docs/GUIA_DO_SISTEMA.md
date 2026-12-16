@@ -130,9 +130,15 @@ O relatório reúne entradas, distribuições e correções, incluindo produto, 
 
 **Importante:** não confirme a exclusão antes de verificar que o relatório foi arquivado. A impressão ou o PDF é o arquivo histórico detalhado; a trilha de auditoria do fechamento não substitui esse relatório.
 
-## Computadores recebidos e devolvidos
+## Manutenção de equipamentos
 
-As áreas de computadores das escolas e da sede têm subabas para registrar entradas e consultar o histórico. Elas registram equipamentos recebidos, seu patrimônio, defeito e situação. O fluxo acompanha as etapas **Recebido**, **Em reparo**, **Concluído** e **Entregue**. No histórico, use **Iniciar reparo**, **Marcar concluído** e, por fim, **Registrar saída**; cada etapa fica visível com sua data. A saída identifica quem recebeu (nome e, se quiser, matrícula ou CPF) e permite imprimir o comprovante. Essas operações não alteram o estoque de suprimentos.
+A aba **Manutenção** reúne os computadores e equipamentos que chegam com defeito, tanto das escolas quanto dos setores da sede. Ela tem três seções:
+
+- **Painel**: uma coluna para cada etapa (**Recebido**, **Em reparo** e **Pronto para retirada**), com um cartão por equipamento. O botão do cartão leva à próxima etapa: **Iniciar reparo**, **Marcar pronto** e **Registrar retirada**. Cada cartão mostra há quantos dias está na etapa; os parados há 7 dias ou mais ficam destacados.
+- **Registrar entrada**: escolha se o equipamento veio de uma **Escola** ou da **Sede**, a escola (da lista de unidades) ou o setor, o patrimônio e o defeito. Os defeitos mais comuns são marcados com um clique, e o campo de texto completa os detalhes.
+- **Histórico**: todos os atendimentos, com filtros de busca, origem e etapa, as datas de cada etapa e a reimpressão do comprovante.
+
+A retirada identifica quem recebeu (nome e, se quiser, matrícula ou CPF) e imprime o comprovante. Essas operações não alteram o estoque de suprimentos.
 
 Nas listas, pesquise por escola/setor, patrimônio ou defeito e filtre pela etapa. O painel inicial resume quantos computadores estão recebidos, em reparo ou aguardando retirada.
 

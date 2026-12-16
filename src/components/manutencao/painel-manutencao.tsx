@@ -1,0 +1,140 @@
+"use client";
+
+import { Building2, Clock, Plus, School, Search } from "lucide-react";
+import { useState } from "react";
+import { useHoje } from "@/hooks/use-hoje";
+import {
+  diasDesde,
+  diasParaAlerta,
+  inicioDaEtapa,
+  rotuloEtapa,
+  textoDias,
+  type Atendimento,
+} from "@/lib/controle-ti/manutencao";
+import type { EtapaPc } from "@/lib/controle-ti/pcs";
+
+type PainelManutencaoProps = {
+  atendimentos: Atendimento[];
+  /** Chave do atendimento que está sendo gravado, para travar o botão dele. */
+  ocupado: string | null;
+  onIniciarReparo: (atendimento: Atendimento) => void;
+  onConcluirReparo: (atendimento: Atendimento) => void;
+  onRegistrarRetirada: (atendimento: Atendimento) => void;
+  onNovaEntrada: () => void;
+};
+
+const colunas: { etapa: EtapaPc; vazio: string }[] = [
+  { etapa: "Recebido", vazio: "Nenhum equipamento aguardando." },
+  { etapa: "Em reparo", vazio: "Nenhum reparo em andamento." },
+  { etapa: "Concluído", vazio: "Nenhum equipamento aguardando retirada." },
+];
+
+/** Painel da manutenção: uma coluna por etapa, com o botão que leva o equipamento à próxima. */
+export function PainelManutencao({
+  atendimentos,
+  ocupado,
+  onIniciarReparo,
+  onConcluirReparo,
+  onRegistrarRetirada,
+  onNovaEntrada,
+}: PainelManutencaoProps) {
+  const hoje = useHoje();
+  const [busca, setBusca] = useState("");
+  const termo = busca.trim().toLocaleLowerCase("pt-BR");
+  const filtrados = atendimentos.filter((item) =>
+    !termo || [item.local, item.pc.patrimonio, item.pc.defeito]
+      .some((valor) => valor.toLocaleLowerCase("pt-BR").includes(termo)),
+  );
+
+  function acao(item: Atendimento) {
+    const travado = ocupado === item.chave;
+    if (item.etapa === "Recebido") {
+      return (
+        <button className="button compact secondary" type="button" onClick={() => onIniciarReparo(item)} disabled={travado}>
+          Iniciar reparo
+        </button>
+      );
+    }
+    if (item.etapa === "Em reparo") {
+      return (
+        <button className="button compact secondary" type="button" onClick={() => onConcluirReparo(item)} disabled={travado}>
+          Marcar pronto
+        </button>
+      );
+    }
+    return (
+      <button className="button compact success" type="button" onClick={() => onRegistrarRetirada(item)} disabled={travado}>
+        Registrar retirada
+      </button>
+    );
+  }
+
+  return (
+    <div className="card">
+      <div className="card-heading manutencao-heading">
+        <div><span className="eyebrow">Manutenção</span><h2>Equipamentos em atendimento</h2></div>
+        <div className="manutencao-toolbar">
+          <label className="search-field">
+            <Search size={16} aria-hidden="true" />
+            <input
+              value={busca}
+              onChange={(event) => setBusca(event.target.value)}
+              placeholder="Buscar escola, setor, patrimônio..."
+              aria-label="Buscar no painel"
+            />
+          </label>
+          <button className="button primary compact" type="button" onClick={onNovaEntrada}>
+            <Plus size={16} />Nova entrada
+          </button>
+        </div>
+      </div>
+
+      <div className="kanban">
+        {colunas.map(({ etapa, vazio }) => {
+          const itens = filtrados.filter((item) => item.etapa === etapa);
+          return (
+            <section key={etapa} className={`kanban-column kanban-${etapa === "Concluído" ? "pronto" : etapa === "Em reparo" ? "reparo" : "recebido"}`}>
+              <header>
+                <h3>{rotuloEtapa[etapa]}</h3>
+                <span className="kanban-count">{itens.length}</span>
+              </header>
+              {itens.length === 0 ? (
+                <p className="kanban-empty">{termo ? "Nada encontrado." : vazio}</p>
+              ) : (
+                <ul>
+                  {itens.map((item) => {
+                    const dias = hoje ? diasDesde(inicioDaEtapa(item), hoje) : null;
+                    const parado = dias !== null && dias >= diasParaAlerta;
+                    return (
+                      <li key={item.chave} className={`kanban-card${parado ? " parado" : ""}`}>
+                        <div className="kanban-card-top">
+                          <span className={`origem-tag ${item.origem}`}>
+                            {item.origem === "escola" ? <School size={12} /> : <Building2 size={12} />}
+                            {item.origem === "escola" ? "Escola" : "Sede"}
+                          </span>
+                          {dias !== null && (
+                            <span className="kanban-dias" title={`Nesta etapa desde ${inicioDaEtapa(item)}`}>
+                              <Clock size={12} />{textoDias(dias)}
+                            </span>
+                          )}
+                        </div>
+                        <strong>{item.local}</strong>
+                        <span className="kanban-patrimonio">Patrimônio: {item.pc.patrimonio}</span>
+                        <p>{item.pc.defeito}</p>
+                        {acao(item)}
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          );
+        })}
+      </div>
+      <p className="field-hint">
+        Equipamentos parados há {diasParaAlerta} dias ou mais na mesma etapa ficam destacados.
+        Os entregues ficam no Histórico.
+      </p>
+    </div>
+  );
+}

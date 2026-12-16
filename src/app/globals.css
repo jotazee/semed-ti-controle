@@ -274,7 +274,6 @@ button, input, select { font: inherit; }
 
 .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .form-grid.modal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.pc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .field-small { max-width: 180px; }
 .field label { display: block; margin-bottom: 6px; color: var(--text); font-size: 13px; font-weight: 700; }
 .field input, .field select {
@@ -673,8 +672,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 
 @media (max-width: 900px) {
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .pc-grid .field:last-child { grid-column: 1 / -1; }
   .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-columns { grid-template-columns: 1fr; }
 }
@@ -837,3 +834,65 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 .linked-codes-add { display: flex; gap: 8px; align-items: center; }
 .linked-codes-add .field { flex: 1; min-width: 0; margin: 0; }
 .linked-codes .admin-error { margin: 8px 0 0; }
+
+/* Manutenção: registro, painel por etapa e histórico */
+.field-label { display: block; margin-bottom: 6px; color: var(--text); font-size: 13px; font-weight: 700; }
+.segmented button { display: inline-flex; align-items: center; gap: 6px; }
+.manutencao-origem { margin-bottom: 14px; }
+.manutencao-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 14px; }
+.chip-group { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.chip {
+  border: 1px solid var(--field-border);
+  border-radius: 999px;
+  padding: 6px 12px;
+  color: var(--text);
+  background: var(--field-background);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.chip:hover { border-color: var(--blue); }
+.chip.active { border-color: var(--button-primary); color: #fff; background: var(--button-primary); }
+.manutencao-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 6px; }
+.manutencao-heading { gap: 16px; flex-wrap: wrap; }
+.manutencao-toolbar { display: flex; align-items: center; gap: 10px; }
+.manutencao-toolbar .search-field { width: 280px; }
+.manutencao-filters { grid-template-columns: minmax(220px, 1.5fr) minmax(110px, .6fr) minmax(150px, .8fr); width: min(680px, 100%); }
+
+.kanban { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 12px; }
+.kanban-column { display: flex; flex-direction: column; gap: 10px; min-width: 0; border-radius: 12px; padding: 12px; background: var(--surface-alt); border-top: 3px solid var(--kanban-cor, var(--blue)); }
+.kanban-recebido { --kanban-cor: #64748b; }
+.kanban-reparo { --kanban-cor: #d97706; }
+.kanban-pronto { --kanban-cor: #16a34a; }
+.kanban-column header { display: flex; align-items: center; justify-content: space-between; }
+.kanban-column h3 { margin: 0; color: var(--heading); font-size: 14px; }
+.kanban-count { min-width: 24px; border-radius: 999px; padding: 2px 8px; color: #fff; background: var(--kanban-cor); font-size: 12px; font-weight: 800; text-align: center; }
+.kanban-column ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.kanban-empty { margin: 4px 0; color: var(--muted); font-size: 12px; }
+.kanban-card { display: grid; gap: 6px; border: 1px solid var(--border); border-radius: 10px; padding: 12px; background: var(--surface); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05); }
+.kanban-card strong { color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.kanban-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.kanban-card .button { justify-self: start; margin-top: 4px; }
+.kanban-card.parado { border-color: #e8a13a; box-shadow: inset 3px 0 0 #e8a13a; }
+.kanban-card.parado .kanban-dias { color: #a15c00; font-weight: 700; }
+.kanban-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.kanban-patrimonio { color: var(--muted); font-size: 12px; }
+.kanban-dias { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 11px; }
+.origem-tag { display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+.origem-tag.escola { color: #0f5596; background: #e0ecf8; }
+.origem-tag.sede { color: #6b3fa0; background: #efe5fa; }
+:root[data-theme="dark"] .origem-tag.escola { color: #9fd0f5; background: #1d3a55; }
+:root[data-theme="dark"] .origem-tag.sede { color: #d6bdf5; background: #3a2a52; }
+:root[data-theme="dark"] .kanban-card.parado .kanban-dias { color: #f6c072; }
+
+@media (max-width: 900px) {
+  .kanban { grid-template-columns: 1fr; }
+  .manutencao-toolbar { width: 100%; }
+  .manutencao-toolbar .search-field { flex: 1; width: auto; }
+  .manutencao-filters { grid-template-columns: 1fr 1fr; }
+  .manutencao-filters .field:first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 620px) {
+  .manutencao-grid { grid-template-columns: 1fr; }
+  .manutencao-actions { flex-direction: column-reverse; }
+}
