@@ -252,16 +252,6 @@ type Database = {
         Args: { p_codigo: string; p_quantidade: number; p_saida: Json };
         Returns: string;
       };
-      registrar_ajuste_cartucho: {
-        Args: {
-          p_ajuste_id: string;
-          p_codigo: string;
-          p_quantidade: number;
-          p_motivo: string;
-          p_data: string;
-        };
-        Returns: AjusteCartuchoRow;
-      };
       vincular_codigo_barras: {
         Args: { p_codigo_produto: string; p_codigo_barras: string };
         Returns: CodigoVinculadoRow;
@@ -589,21 +579,6 @@ export async function salvarCartucho(
   });
   if (error) throw error;
   return mapCartucho(data);
-}
-
-export async function salvarAjusteCartucho(
-  client: SupabaseClient,
-  ajuste: Pick<AjusteCartucho, "id" | "data" | "codigo" | "quantidade" | "motivo">,
-): Promise<AjusteCartucho> {
-  const { data, error } = await client.rpc("registrar_ajuste_cartucho", {
-    p_ajuste_id: ajuste.id,
-    p_codigo: ajuste.codigo,
-    p_quantidade: ajuste.quantidade,
-    p_motivo: ajuste.motivo,
-    p_data: ajuste.data,
-  });
-  if (error) throw error;
-  return mapAjusteCartucho(data);
 }
 
 /** Corrige tipo, modelo, cor e saldo de um produto; devolve o ajuste registrado no histórico. */

@@ -70,7 +70,7 @@ A cor é opcional e se aplica a toners e cilindros. As demais categorias não re
 
 O saldo é atualizado pelas entradas, distribuições e correções. O painel inicial alerta para produtos com saldo de **3 unidades ou menos**, e o inventário destaca esses itens.
 
-Na área **Estoque**, use as subabas **Entrada**, **Inventário**, **Correção** e **Histórico** para separar o cadastro e as movimentações. No inventário, use a busca para localizar código ou modelo e os filtros de tipo e cor para restringir a lista.
+Na área **Estoque**, use as subabas **Entrada**, **Inventário** e **Histórico** para separar o cadastro e as movimentações. No inventário, use a busca para localizar código ou modelo e os filtros de tipo e cor para restringir a lista.
 
 ## Entradas e códigos de barras
 
@@ -100,7 +100,7 @@ As distribuições atualizam o estoque e ficam associadas à conta autenticada. 
 
 ## Correções de estoque
 
-Use **Correção de estoque** para ajustar uma quantidade lançada a mais, sem registrar uma distribuição. Informe o motivo; a operação guarda o saldo anterior, o saldo novo, a data e a pessoa responsável.
+Para corrigir um produto lançado errado, abra **Estoque → Inventário** e clique em **Editar** no produto. Dá para corrigir o tipo, a cor, o modelo e o saldo (para mais ou para menos), ou excluir o produto. Informe o motivo; a correção guarda o saldo anterior, o saldo novo, a data e a pessoa responsável.
 
 O saldo não pode ficar negativo. Correções também aparecem no histórico e no relatório mensal.
 

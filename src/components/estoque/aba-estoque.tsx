@@ -1,7 +1,6 @@
 "use client";
 
 import { Activity, useState } from "react";
-import { AjusteEstoque } from "@/components/estoque/ajuste-estoque";
 import { EntradaProduto } from "@/components/estoque/entrada-produto";
 import { HistoricoAjustes, HistoricoEntradas } from "@/components/estoque/historicos-estoque";
 import { Inventario } from "@/components/estoque/inventario";
@@ -10,12 +9,11 @@ import { criarDescritorHistorico, produtosAtivos } from "@/lib/controle-ti/produ
 import type { HistoricoMovimentacao, Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { ControleData, ModeloProduto } from "@/types/controle-ti";
 
-type SecaoEstoque = "entrada" | "inventario" | "correcao" | "historico";
+type SecaoEstoque = "entrada" | "inventario" | "historico";
 
 const secoesEstoque: { id: SecaoEstoque; label: string }[] = [
   { id: "entrada", label: "Entrada" },
   { id: "inventario", label: "Inventário" },
-  { id: "correcao", label: "Correção" },
   { id: "historico", label: "Histórico" },
 ];
 
@@ -79,16 +77,6 @@ export function AbaEstoque({
           modelosProduto={modelosProduto}
           setDados={setDados}
           setMensagem={setMensagem}
-        />
-      </Activity>
-
-      <Activity mode={secaoAtiva === "correcao" ? "visible" : "hidden"}>
-        <AjusteEstoque
-          sessao={sessao}
-          cartuchos={ativos}
-          setDados={setDados}
-          setMensagem={setMensagem}
-          setErro={setErro}
         />
       </Activity>
 

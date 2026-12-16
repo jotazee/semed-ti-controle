@@ -115,11 +115,11 @@ Um leitor USB configurado como teclado pode preencher o código do fabricante no
 
 ## Seções do estoque
 
-A área **Estoque** tem subabas para **Entrada**, **Inventário**, **Correção** e **Histórico**. O inventário pode ser filtrado por código/modelo, tipo e cor. Correções exigem motivo e não permitem saldo negativo; o histórico reúne entradas e correções, separadas do histórico de distribuições.
+A área **Estoque** tem subabas para **Entrada**, **Inventário** e **Histórico**. O inventário pode ser filtrado por código/modelo, tipo e cor. Correções exigem motivo e não permitem saldo negativo; o histórico reúne entradas e correções, separadas do histórico de distribuições.
 
 ## Correção de estoque
 
-Use **Correção de estoque** na aba **Estoque** para remover quantidade lançada a mais sem registrar uma distribuição. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
+Use **Editar** no **Inventário** da aba **Estoque** para corrigir os dados ou o saldo de um produto (para mais ou para menos), ou para excluí-lo, sem registrar uma distribuição. O motivo é obrigatório, o saldo não pode ficar negativo e cada correção registra saldo anterior e novo, data e responsável. A operação está disponível para usuários de TI autorizados.
 
 ## Importar dados antigos do navegador
 
