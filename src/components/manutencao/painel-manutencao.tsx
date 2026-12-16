@@ -1,10 +1,12 @@
 "use client";
 
-import { Building2, Clock, Plus, School, Search } from "lucide-react";
+import { Building2, Clock, Plus, Printer, RotateCcw, School, Search } from "lucide-react";
 import { useState } from "react";
 import { useHoje } from "@/hooks/use-hoje";
 import {
+  atendimentosDoPatrimonio,
   diasDesde,
+  formatarOs,
   diasParaAlerta,
   inicioDaEtapa,
   rotuloEtapa,
@@ -20,6 +22,7 @@ type PainelManutencaoProps = {
   onIniciarReparo: (atendimento: Atendimento) => void;
   onConcluirReparo: (atendimento: Atendimento) => void;
   onRegistrarRetirada: (atendimento: Atendimento) => void;
+  onImprimirEntrada: (atendimento: Atendimento) => void;
   onNovaEntrada: () => void;
 };
 
@@ -36,13 +39,14 @@ export function PainelManutencao({
   onIniciarReparo,
   onConcluirReparo,
   onRegistrarRetirada,
+  onImprimirEntrada,
   onNovaEntrada,
 }: PainelManutencaoProps) {
   const hoje = useHoje();
   const [busca, setBusca] = useState("");
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const filtrados = atendimentos.filter((item) =>
-    !termo || [item.local, item.pc.patrimonio, item.pc.defeito]
+    !termo || [item.local, item.pc.patrimonio, item.pc.defeito, formatarOs(item.pc.numeroOs), item.pc.tipoEquipamento ?? ""]
       .some((valor) => valor.toLocaleLowerCase("pt-BR").includes(termo)),
   );
 
@@ -79,7 +83,7 @@ export function PainelManutencao({
             <input
               value={busca}
               onChange={(event) => setBusca(event.target.value)}
-              placeholder="Buscar escola, setor, patrimônio..."
+              placeholder="Buscar OS, escola, setor, patrimônio..."
               aria-label="Buscar no painel"
             />
           </label>
@@ -105,6 +109,8 @@ export function PainelManutencao({
                   {itens.map((item) => {
                     const dias = hoje ? diasDesde(inicioDaEtapa(item), hoje) : null;
                     const parado = dias !== null && dias >= diasParaAlerta;
+                    const vezesAntes = atendimentosDoPatrimonio(atendimentos, item.pc.patrimonio, item.chave).length;
+                    const os = formatarOs(item.pc.numeroOs);
                     return (
                       <li key={item.chave} className={`kanban-card${parado ? " parado" : ""}`}>
                         <div className="kanban-card-top">
@@ -118,10 +124,31 @@ export function PainelManutencao({
                             </span>
                           )}
                         </div>
+                        {os && <span className="kanban-os">{os}</span>}
                         <strong>{item.local}</strong>
-                        <span className="kanban-patrimonio">Patrimônio: {item.pc.patrimonio}</span>
+                        <span className="kanban-patrimonio">
+                          {item.pc.tipoEquipamento ?? "Computador"} · Patrimônio: {item.pc.patrimonio}
+                        </span>
+                        {vezesAntes > 0 && (
+                          <span className="reincidente-tag" title="Este patrimônio já passou pela manutenção antes">
+                            <RotateCcw size={12} />Já veio {vezesAntes === 1 ? "1 vez" : `${vezesAntes} vezes`}
+                          </span>
+                        )}
                         <p>{item.pc.defeito}</p>
-                        {acao(item)}
+                        {item.pc.servicoRealizado && <p className="kanban-servico">Feito: {item.pc.servicoRealizado}</p>}
+                        {item.pc.contato && <p className="kanban-contato">Contato: {item.pc.entreguePorNome ? `${item.pc.entreguePorNome} · ` : ""}{item.pc.contato}</p>}
+                        <div className="kanban-card-actions">
+                          {acao(item)}
+                          <button
+                            className="icon-button"
+                            type="button"
+                            onClick={() => onImprimirEntrada(item)}
+                            title="Imprimir comprovante de entrada"
+                            aria-label={`Imprimir o comprovante de entrada de ${item.local} — ${item.pc.patrimonio}`}
+                          >
+                            <Printer size={16} />
+                          </button>
+                        </div>
                       </li>
                     );
                   })}

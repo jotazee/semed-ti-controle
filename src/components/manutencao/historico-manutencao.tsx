@@ -1,25 +1,26 @@
 "use client";
 
-import { Printer } from "lucide-react";
+import { FileInput, Printer } from "lucide-react";
 import { useState } from "react";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
 import { formatarDataMovimento } from "@/lib/controle-ti/datas";
-import { etapasManutencao, rotuloEtapa, type Atendimento, type OrigemAtendimento } from "@/lib/controle-ti/manutencao";
+import { etapasManutencao, formatarOs, rotuloEtapa, type Atendimento, type OrigemAtendimento } from "@/lib/controle-ti/manutencao";
 import type { Recibo } from "@/types/controle-ti";
 
 type HistoricoManutencaoProps = {
   atendimentos: Atendimento[];
   onReimprimir: (recibo: Recibo) => void;
+  onImprimirEntrada: (atendimento: Atendimento) => void;
 };
 
 /** Todos os atendimentos, de escolas e da sede, com as datas de cada etapa. */
-export function HistoricoManutencao({ atendimentos, onReimprimir }: HistoricoManutencaoProps) {
+export function HistoricoManutencao({ atendimentos, onReimprimir, onImprimirEntrada }: HistoricoManutencaoProps) {
   const [busca, setBusca] = useState("");
   const [etapa, setEtapa] = useState("");
   const [origem, setOrigem] = useState<OrigemAtendimento | "">("");
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const filtrados = atendimentos.filter((item) =>
-    (!termo || [item.local, item.pc.patrimonio, item.pc.defeito]
+    (!termo || [item.local, item.pc.patrimonio, item.pc.defeito, formatarOs(item.pc.numeroOs), item.pc.tipoEquipamento ?? ""]
       .some((valor) => valor.toLocaleLowerCase("pt-BR").includes(termo))) &&
     (!etapa || item.etapa === etapa) &&
     (!origem || item.origem === origem),
@@ -31,7 +32,7 @@ export function HistoricoManutencao({ atendimentos, onReimprimir }: HistoricoMan
         <div><span className="eyebrow">Histórico</span><h2>Todos os atendimentos</h2></div>
         <div className="pc-filters manutencao-filters">
           <div className="field">
-            <label htmlFor="manutencaoBusca">Buscar escola, setor, patrimônio ou defeito</label>
+            <label htmlFor="manutencaoBusca">Buscar OS, escola, setor, patrimônio ou defeito</label>
             <input id="manutencaoBusca" value={busca} onChange={(event) => setBusca(event.target.value)} placeholder="Digite para buscar" />
           </div>
           <div className="field">
@@ -55,14 +56,14 @@ export function HistoricoManutencao({ atendimentos, onReimprimir }: HistoricoMan
         <table>
           <thead>
             <tr>
-              <th>Entrada</th><th>Origem</th><th>Escola / setor</th><th>Patrimônio</th><th>Defeito</th>
-              <th>Etapa</th><th>Etapas</th><th>Registrado por</th><th>Entregue por</th><th>Comprovante</th>
+              <th>OS</th><th>Entrada</th><th>Origem</th><th>Escola / setor</th><th>Equipamento</th><th>Patrimônio</th>
+              <th>Defeito</th><th>Etapa</th><th>Detalhes</th><th>Registrado por</th><th>Entregue por</th><th>Comprovantes</th>
             </tr>
           </thead>
           <tbody>
             {filtrados.length === 0 ? (
               <EmptyRow
-                colSpan={10}
+                colSpan={12}
                 text={atendimentos.length === 0 ? "Nenhum equipamento registrado." : "Nenhum atendimento encontrado para os filtros selecionados."}
               />
             ) : filtrados.map((item) => {
@@ -77,15 +78,23 @@ export function HistoricoManutencao({ atendimentos, onReimprimir }: HistoricoMan
               ];
               return (
                 <tr key={item.chave}>
+                  <td><strong>{formatarOs(pc.numeroOs) || "—"}</strong></td>
                   <td>{pc.dataEntrada}</td>
                   <td>{item.origem === "escola" ? "Escola" : "Sede"}</td>
                   <td><strong>{item.local}</strong></td>
+                  <td>{pc.tipoEquipamento ?? "Computador"}</td>
                   <td>{pc.patrimonio}</td>
                   <td>{pc.defeito}</td>
                   <td><span className={comprovante ? "badge ok" : "badge pending"}>{rotuloEtapa[item.etapa]}</span></td>
                   <td>
                     <details className="repair-history">
-                      <summary>Ver etapas</summary>
+                      <summary>Ver detalhes</summary>
+                      <dl className="manutencao-detalhes">
+                        <dt>Quem entregou</dt><dd>{pc.entreguePorNome || "Não informado"}</dd>
+                        <dt>Contato</dt><dd>{pc.contato || "Não informado"}</dd>
+                        <dt>Acessórios</dt><dd>{pc.acessorios?.length ? pc.acessorios.join(", ") : "Nenhum"}</dd>
+                        <dt>Serviço realizado</dt><dd>{pc.servicoRealizado || (concluido ? "Não informado" : "Pendente")}</dd>
+                      </dl>
                       <ol>
                         {etapas.map((etapaItem) => (
                           <li key={etapaItem.nome} className={etapaItem.feita ? "repair-stage-done" : ""}>
@@ -103,17 +112,28 @@ export function HistoricoManutencao({ atendimentos, onReimprimir }: HistoricoMan
                   <td>{pc.registradoPorNome ?? "Não registrado"}</td>
                   <td>{comprovante ? pc.finalizadoPorNome ?? "Não registrado" : "—"}</td>
                   <td>
-                    {comprovante ? (
+                    <div className="table-actions">
                       <button
                         className="icon-button"
                         type="button"
-                        onClick={() => onReimprimir(comprovante)}
-                        title="Reimprimir comprovante"
-                        aria-label={`Reimprimir o comprovante de ${item.local} — ${pc.patrimonio}`}
+                        onClick={() => onImprimirEntrada(item)}
+                        title="Comprovante de entrada"
+                        aria-label={`Imprimir o comprovante de entrada de ${item.local} — ${pc.patrimonio}`}
                       >
-                        <Printer size={16} />
+                        <FileInput size={16} />
                       </button>
-                    ) : "—"}
+                      {comprovante && (
+                        <button
+                          className="icon-button"
+                          type="button"
+                          onClick={() => onReimprimir(comprovante)}
+                          title="Comprovante de retirada"
+                          aria-label={`Reimprimir o comprovante de retirada de ${item.local} — ${pc.patrimonio}`}
+                        >
+                          <Printer size={16} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );

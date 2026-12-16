@@ -1,14 +1,27 @@
 "use client";
 
-import { Building2, Plus, School } from "lucide-react";
+import { AlertTriangle, Building2, Plus, School } from "lucide-react";
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { defeitosComuns, type OrigemAtendimento } from "@/lib/controle-ti/manutencao";
+import {
+  acessoriosComuns,
+  atendimentosDoPatrimonio,
+  defeitosComuns,
+  formatarOs,
+  rotuloEtapa,
+  tiposEquipamento,
+  type Atendimento,
+  type DadosEntrada,
+  type OrigemAtendimento,
+} from "@/lib/controle-ti/manutencao";
+import type { TipoEquipamento } from "@/types/controle-ti";
 
 type RegistrarManutencaoProps = {
   unidades: string[];
   setoresSede: string[];
-  onRegistrar: (dados: { origem: OrigemAtendimento; local: string; patrimonio: string; defeito: string }) => Promise<boolean>;
+  /** Todos os atendimentos, para avisar quando o patrimônio já passou pela manutenção. */
+  atendimentos: Atendimento[];
+  onRegistrar: (dados: DadosEntrada) => Promise<boolean>;
   onVerPainel: () => void;
 };
 
@@ -17,31 +30,52 @@ function montarDefeito(marcados: string[], detalhe: string) {
   return [...marcados, detalhe.trim()].filter(Boolean).join("; ");
 }
 
-export function RegistrarManutencao({ unidades, setoresSede, onRegistrar, onVerPainel }: RegistrarManutencaoProps) {
+function alternar(lista: string[], item: string) {
+  return lista.includes(item) ? lista.filter((valor) => valor !== item) : [...lista, item];
+}
+
+export function RegistrarManutencao({ unidades, setoresSede, atendimentos, onRegistrar, onVerPainel }: RegistrarManutencaoProps) {
   const [origem, setOrigem] = useState<OrigemAtendimento>("escola");
   const [local, setLocal] = useState("");
+  const [tipo, setTipo] = useState<TipoEquipamento>("Computador");
   const [patrimonio, setPatrimonio] = useState("");
   const [marcados, setMarcados] = useState<string[]>([]);
   const [detalhe, setDetalhe] = useState("");
+  const [acessorios, setAcessorios] = useState<string[]>([]);
+  const [entreguePor, setEntreguePor] = useState("");
+  const [contato, setContato] = useState("");
+  const [imprimir, setImprimir] = useState(true);
   const [salvando, setSalvando] = useState(false);
   const escola = origem === "escola";
   const sugestoes = escola ? unidades : setoresSede;
-
-  function alternarDefeito(defeito: string) {
-    setMarcados((atual) => (atual.includes(defeito) ? atual.filter((item) => item !== defeito) : [...atual, defeito]));
-  }
+  const anteriores = atendimentosDoPatrimonio(atendimentos, patrimonio);
+  const emAberto = anteriores.find((item) => item.etapa !== "Entregue");
 
   async function enviar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (salvando) return;
     setSalvando(true);
     try {
-      const ok = await onRegistrar({ origem, local, patrimonio, defeito: montarDefeito(marcados, detalhe) });
+      const ok = await onRegistrar({
+        origem,
+        local,
+        patrimonio,
+        defeito: montarDefeito(marcados, detalhe),
+        tipoEquipamento: tipo,
+        entreguePorNome: entreguePor,
+        contato,
+        acessorios,
+        imprimirComprovante: imprimir,
+      });
       if (ok) {
         setLocal("");
+        setTipo("Computador");
         setPatrimonio("");
         setMarcados([]);
         setDetalhe("");
+        setAcessorios([]);
+        setEntreguePor("");
+        setContato("");
       }
     } finally {
       setSalvando(false);
@@ -49,31 +83,51 @@ export function RegistrarManutencao({ unidades, setoresSede, onRegistrar, onVerP
   }
 
   return (
-    <form className="card" onSubmit={(event) => void enviar(event)}>
+    <form className="card manutencao-form" onSubmit={(event) => void enviar(event)}>
       <div className="card-heading">
         <div><span className="eyebrow">Entrada</span><h2>Equipamento recebido para manutenção</h2></div>
         {escola ? <School size={24} /> : <Building2 size={24} />}
       </div>
 
-      <div className="field manutencao-origem">
-        <span className="field-label" id="manutencaoOrigemRotulo">De onde veio</span>
-        <div className="segmented" role="radiogroup" aria-labelledby="manutencaoOrigemRotulo">
-          {([["escola", "Escola", School], ["sede", "Sede", Building2]] as const).map(([valor, rotulo, Icone]) => (
-            <button
-              key={valor}
-              type="button"
-              role="radio"
-              aria-checked={origem === valor}
-              className={origem === valor ? "active" : ""}
-              onClick={() => {
-                setOrigem(valor);
-                setLocal("");
-              }}
-              disabled={salvando}
-            >
-              <Icone size={16} />{rotulo}
-            </button>
-          ))}
+      <div className="manutencao-linha">
+        <div className="field">
+          <span className="field-label" id="manutencaoOrigemRotulo">De onde veio</span>
+          <div className="segmented" role="radiogroup" aria-labelledby="manutencaoOrigemRotulo">
+            {([["escola", "Escola", School], ["sede", "Sede", Building2]] as const).map(([valor, rotulo, Icone]) => (
+              <button
+                key={valor}
+                type="button"
+                role="radio"
+                aria-checked={origem === valor}
+                className={origem === valor ? "active" : ""}
+                onClick={() => {
+                  setOrigem(valor);
+                  setLocal("");
+                }}
+                disabled={salvando}
+              >
+                <Icone size={16} />{rotulo}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="field">
+          <span className="field-label" id="manutencaoTipoRotulo">Equipamento</span>
+          <div className="chip-group" role="radiogroup" aria-labelledby="manutencaoTipoRotulo">
+            {tiposEquipamento.map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="radio"
+                aria-checked={tipo === item}
+                className={`chip${tipo === item ? " active" : ""}`}
+                onClick={() => setTipo(item)}
+                disabled={salvando}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -106,6 +160,28 @@ export function RegistrarManutencao({ unidades, setoresSede, onRegistrar, onVerP
         </div>
       </div>
 
+      {anteriores.length > 0 && (
+        <div className={`reincidencia${emAberto ? " em-aberto" : ""}`} role="status">
+          <AlertTriangle size={18} />
+          <div>
+            <strong>
+              {emAberto
+                ? `Este patrimônio já está em manutenção (${rotuloEtapa[emAberto.etapa]}).`
+                : `Este patrimônio já veio ${anteriores.length === 1 ? "1 vez" : `${anteriores.length} vezes`} para manutenção.`}
+            </strong>
+            <ul>
+              {anteriores.slice(0, 3).map((item) => (
+                <li key={item.chave}>
+                  {[formatarOs(item.pc.numeroOs), item.pc.dataEntrada.split(",")[0], item.local].filter(Boolean).join(" · ")}
+                  {" — "}{item.pc.defeito}
+                  {item.pc.servicoRealizado ? ` (feito: ${item.pc.servicoRealizado})` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
       <div className="field">
         <span className="field-label" id="manutencaoDefeitosRotulo">Defeito</span>
         <div className="chip-group" role="group" aria-labelledby="manutencaoDefeitosRotulo">
@@ -115,7 +191,7 @@ export function RegistrarManutencao({ unidades, setoresSede, onRegistrar, onVerP
               type="button"
               className={`chip${marcados.includes(defeito) ? " active" : ""}`}
               aria-pressed={marcados.includes(defeito)}
-              onClick={() => alternarDefeito(defeito)}
+              onClick={() => setMarcados((atual) => alternar(atual, defeito))}
               disabled={salvando}
             >
               {defeito}
@@ -133,7 +209,57 @@ export function RegistrarManutencao({ unidades, setoresSede, onRegistrar, onVerP
         />
       </div>
 
+      <div className="field">
+        <span className="field-label" id="manutencaoAcessoriosRotulo">Acessórios recebidos junto</span>
+        <div className="chip-group" role="group" aria-labelledby="manutencaoAcessoriosRotulo">
+          {acessoriosComuns.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={`chip${acessorios.includes(item) ? " active" : ""}`}
+              aria-pressed={acessorios.includes(item)}
+              onClick={() => setAcessorios((atual) => alternar(atual, item))}
+              disabled={salvando}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="form-grid manutencao-grid">
+        <div className="field">
+          <label htmlFor="manutencaoEntreguePor">Quem entregou</label>
+          <input
+            id="manutencaoEntreguePor"
+            value={entreguePor}
+            onChange={(event) => setEntreguePor(event.target.value)}
+            placeholder="Nome (opcional)"
+            autoComplete="off"
+            maxLength={120}
+            disabled={salvando}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor="manutencaoContato">Telefone para avisar</label>
+          <input
+            id="manutencaoContato"
+            type="tel"
+            value={contato}
+            onChange={(event) => setContato(event.target.value)}
+            placeholder="(22) 99999-9999 (opcional)"
+            autoComplete="off"
+            maxLength={40}
+            disabled={salvando}
+          />
+        </div>
+      </div>
+
       <div className="manutencao-actions">
+        <label className="checkbox-inline">
+          <input type="checkbox" checked={imprimir} onChange={(event) => setImprimir(event.target.checked)} disabled={salvando} />
+          Imprimir comprovante de entrada
+        </label>
         <button className="button secondary" type="button" onClick={onVerPainel} disabled={salvando}>
           Ver painel
         </button>

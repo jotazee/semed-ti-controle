@@ -12,8 +12,8 @@ export function ReciboImpressao({ recibo }: { recibo: Recibo }) {
       <hr />
       {recibo.linhas.map((linha) => <p key={linha}>{linha}</p>)}
       <hr />
-      <p><strong>Recebido por:</strong> {recibo.recebedor}</p>
-      <p><strong>Matrícula/CPF:</strong> {recibo.documento || "-"}</p>
+      <p><strong>{recibo.rotuloRecebedor ?? "Recebido por"}:</strong> {recibo.recebedor}</p>
+      {(recibo.documento || !recibo.rotuloRecebedor) && <p><strong>Matrícula/CPF:</strong> {recibo.documento || "-"}</p>}
       {/* Só comprovantes antigos têm assinatura desenhada; os novos saem sem ela. */}
       {recibo.assinatura && (
         <div className="print-signature"><Image src={recibo.assinatura} alt="Assinatura de quem recebeu" width={180} height={65} unoptimized /><p>Assinatura de quem recebeu</p></div>

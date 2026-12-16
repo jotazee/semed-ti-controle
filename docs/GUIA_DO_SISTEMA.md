@@ -134,11 +134,11 @@ O relatório reúne entradas, distribuições e correções, incluindo produto, 
 
 A aba **Manutenção** reúne os computadores e equipamentos que chegam com defeito, tanto das escolas quanto dos setores da sede. Ela tem três seções:
 
-- **Painel**: uma coluna para cada etapa (**Recebido**, **Em reparo** e **Pronto para retirada**), com um cartão por equipamento. O botão do cartão leva à próxima etapa: **Iniciar reparo**, **Marcar pronto** e **Registrar retirada**. Cada cartão mostra há quantos dias está na etapa; os parados há 7 dias ou mais ficam destacados.
-- **Registrar entrada**: escolha se o equipamento veio de uma **Escola** ou da **Sede**, a escola (da lista de unidades) ou o setor, o patrimônio e o defeito. Os defeitos mais comuns são marcados com um clique, e o campo de texto completa os detalhes.
-- **Histórico**: todos os atendimentos, com filtros de busca, origem e etapa, as datas de cada etapa e a reimpressão do comprovante.
+- **Painel**: uma coluna para cada etapa (**Recebido**, **Em reparo** e **Pronto para retirada**), com um cartão por equipamento, mostrando o número da OS. O botão do cartão leva à próxima etapa: **Iniciar reparo**, **Marcar pronto** (que pede o serviço realizado) e **Registrar retirada**. Cada cartão mostra há quantos dias está na etapa; os parados há 7 dias ou mais ficam destacados, e os que já vieram antes recebem a etiqueta **Já veio**.
+- **Registrar entrada**: escolha se o equipamento veio de uma **Escola** ou da **Sede**, o tipo de equipamento, a escola (da lista de unidades) ou o setor, o patrimônio e o defeito. Os defeitos e acessórios mais comuns são marcados com um clique. Informe, se quiser, quem entregou e um telefone para avisar. Se o patrimônio já passou pela manutenção, aparece um aviso com os atendimentos anteriores. Cada entrada recebe um número de **OS**, e o comprovante de entrada é impresso para servir de protocolo.
+- **Histórico**: todos os atendimentos, com filtros de busca (inclusive pelo número da OS), origem e etapa, os detalhes e as datas de cada etapa, e a reimpressão dos comprovantes de entrada e de retirada.
 
-A retirada identifica quem recebeu (nome e, se quiser, matrícula ou CPF) e imprime o comprovante. Essas operações não alteram o estoque de suprimentos.
+A retirada identifica quem recebeu (nome e, se quiser, matrícula ou CPF) e imprime o comprovante, com a OS, o serviço realizado e os acessórios devolvidos. Essas operações não alteram o estoque de suprimentos.
 
 Nas listas, pesquise por escola/setor, patrimônio ou defeito e filtre pela etapa. O painel inicial resume quantos computadores estão recebidos, em reparo ou aguardando retirada.
 

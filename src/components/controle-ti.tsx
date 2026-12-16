@@ -80,7 +80,7 @@ export default function ControleTi() {
       const reciboGerado = await pedidoAssinatura.concluir(dadosAssinatura);
       imprimirRecibo(reciboGerado);
       setPedidoAssinatura(null);
-      setMensagem("Distribuição confirmada e comprovante pronto.");
+      setMensagem("Retirada confirmada e comprovante pronto.");
     } catch (saveError) {
       setErro(mensagemErro(saveError, "Não foi possível salvar a devolução no Supabase."));
     }

@@ -836,6 +836,42 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 .linked-codes .admin-error { margin: 8px 0 0; }
 
 /* Manutenção: registro, painel por etapa e histórico */
+.field textarea {
+  width: 100%;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  background: var(--field-background);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+  outline: none;
+}
+.field textarea:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(11, 79, 138, 0.11); }
+.manutencao-linha { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 28px; margin-bottom: 14px; }
+.manutencao-form > .field { margin-bottom: 16px; }
+.manutencao-linha .chip-group { margin-bottom: 0; }
+.checkbox-inline { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; color: var(--text); font-size: 13px; cursor: pointer; }
+.checkbox-inline input { width: 16px; height: 16px; accent-color: var(--button-primary); }
+.reincidencia { display: flex; gap: 10px; margin: 0 0 14px; border: 1px solid #e8c976; border-radius: 8px; padding: 10px 12px; color: #725514; background: #fff7df; font-size: 13px; }
+.reincidencia.em-aberto { border-color: #e7a3a3; color: #8a2a2a; background: #fdecec; }
+.reincidencia > svg { flex: 0 0 auto; margin-top: 1px; }
+.reincidencia ul { margin: 4px 0 0; padding-left: 18px; }
+.reincidencia li { margin-top: 2px; }
+:root[data-theme="dark"] .reincidencia { border-color: #8c6b25; color: #f6dc93; background: #282314; }
+:root[data-theme="dark"] .reincidencia.em-aberto { border-color: #7a3434; color: #fca5a5; background: #2e1b1b; }
+.kanban-os { color: var(--blue); font-size: 12px; font-weight: 800; letter-spacing: 0.02em; }
+.reincidente-tag { display: inline-flex; align-items: center; justify-self: start; gap: 4px; border-radius: 999px; padding: 2px 8px; color: #8a4b00; background: #fdecc8; font-size: 11px; font-weight: 700; }
+:root[data-theme="dark"] .reincidente-tag { color: #f6dc93; background: #4b3b13; }
+.kanban-card p.kanban-servico { color: var(--green); }
+.kanban-card p.kanban-contato { font-size: 11px; }
+.kanban-card-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.kanban-card-actions .button { margin-top: 0; }
+.table-actions { display: flex; gap: 4px; }
+.manutencao-detalhes { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; min-width: 240px; margin: 8px 0; font-size: 12px; }
+.manutencao-detalhes dt { color: var(--muted); font-weight: 700; }
+.manutencao-detalhes dd { margin: 0; color: var(--text); }
 .field-label { display: block; margin-bottom: 6px; color: var(--text); font-size: 13px; font-weight: 700; }
 .segmented button { display: inline-flex; align-items: center; gap: 6px; }
 .manutencao-origem { margin-bottom: 14px; }
@@ -894,5 +930,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 }
 @media (max-width: 620px) {
   .manutencao-grid { grid-template-columns: 1fr; }
-  .manutencao-actions { flex-direction: column-reverse; }
+  .manutencao-actions { flex-direction: column-reverse; align-items: stretch; }
+  .checkbox-inline { order: 3; margin-right: 0; }
 }

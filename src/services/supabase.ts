@@ -4,6 +4,7 @@ import type {
   Cartucho,
   ControleData,
   CorProduto,
+  DetalhesManutencao,
   EntradaCartucho,
   FechamentoMensalToner,
   MesMovimentacoesToner,
@@ -14,6 +15,7 @@ import type {
   RelatorioMovimentacaoToner,
   SaidaCartucho,
   SolicitacaoAcessoTI,
+  TipoEquipamento,
   TipoSuprimento,
   UsuarioTI,
 } from "@/types/controle-ti";
@@ -122,6 +124,12 @@ type PcEscolaRow = {
   reparo_concluido_em: string | null;
   escola: string;
   patrimonio: string;
+  numero_os: number;
+  tipo_equipamento: string;
+  entregue_por_nome: string | null;
+  contato: string | null;
+  acessorios: string[];
+  servico_realizado: string | null;
   defeito: string;
   status: string;
   comprovante: Json | null;
@@ -141,6 +149,12 @@ type PcSedeRow = {
   reparo_concluido_em: string | null;
   setor: string;
   patrimonio: string;
+  numero_os: number;
+  tipo_equipamento: string;
+  entregue_por_nome: string | null;
+  contato: string | null;
+  acessorios: string[];
+  servico_realizado: string | null;
   defeito: string;
   status: string;
   comprovante: Json | null;
@@ -194,6 +208,14 @@ type EntradaCartuchoInsert = Omit<
   EntradaCartuchoRow,
   "registrado_por" | "registrado_por_email" | "registrado_por_nome"
 >;
+/** Colunas da etapa B da manutenção: têm valor padrão no banco (o número da OS vem da sequência). */
+type CamposManutencao =
+  | "numero_os"
+  | "tipo_equipamento"
+  | "entregue_por_nome"
+  | "contato"
+  | "acessorios"
+  | "servico_realizado";
 type PcEscolaInsert = Omit<
   PcEscolaRow,
   | "registrado_por"
@@ -205,7 +227,8 @@ type PcEscolaInsert = Omit<
   | "finalizado_em"
   | "reparo_iniciado_em"
   | "reparo_concluido_em"
->;
+  | CamposManutencao
+> & Partial<Pick<PcEscolaRow, CamposManutencao>>;
 type PcSedeInsert = Omit<
   PcSedeRow,
   | "registrado_por"
@@ -217,7 +240,8 @@ type PcSedeInsert = Omit<
   | "finalizado_em"
   | "reparo_iniciado_em"
   | "reparo_concluido_em"
->;
+  | CamposManutencao
+> & Partial<Pick<PcSedeRow, CamposManutencao>>;
 
 type Database = {
   public: {
@@ -654,6 +678,7 @@ export async function salvarPcEscola(client: SupabaseClient, pc: PcEscola): Prom
       defeito: pc.defeito,
       status: pc.status,
       comprovante: pc.comprovante as Json | null,
+      ...detalhesParaBanco(pc),
     })
     .select("*")
     .single();
@@ -672,6 +697,7 @@ export async function salvarPcSede(client: SupabaseClient, pc: PcSede): Promise<
       defeito: pc.defeito,
       status: pc.status,
       comprovante: pc.comprovante as Json | null,
+      ...detalhesParaBanco(pc),
     })
     .select("*")
     .single();
@@ -716,10 +742,11 @@ export async function iniciarReparoPcSede(
 export async function concluirReparoPcEscola(
   client: SupabaseClient,
   pc: PcEscola,
+  servicoRealizado: string | null,
 ): Promise<PcEscola> {
   const { data, error } = await client
     .from("pcs_escolas")
-    .update({ status: "Concluído — aguardando retirada" })
+    .update({ status: "Concluído — aguardando retirada", servico_realizado: servicoRealizado })
     .eq("id", pc.id)
     .in("status", ["Em Reparo", "Em Manutenção"])
     .is("comprovante", null)
@@ -733,10 +760,11 @@ export async function concluirReparoPcEscola(
 export async function concluirReparoPcSede(
   client: SupabaseClient,
   pc: PcSede,
+  servicoRealizado: string | null,
 ): Promise<PcSede> {
   const { data, error } = await client
     .from("pcs_sede")
-    .update({ status: "Concluído — aguardando retirada" })
+    .update({ status: "Concluído — aguardando retirada", servico_realizado: servicoRealizado })
     .eq("id", pc.id)
     .in("status", ["Em Reparo", "Em Manutenção"])
     .is("comprovante", null)
@@ -1018,6 +1046,26 @@ function mapSaida(row: SaidaRow): SaidaCartucho {
   };
 }
 
+function detalhesParaBanco(pc: DetalhesManutencao) {
+  return {
+    tipo_equipamento: pc.tipoEquipamento ?? "Computador",
+    entregue_por_nome: pc.entreguePorNome?.trim() || null,
+    contato: pc.contato?.trim() || null,
+    acessorios: pc.acessorios ?? [],
+  };
+}
+
+function detalhesDoBanco(row: PcEscolaRow | PcSedeRow): DetalhesManutencao {
+  return {
+    numeroOs: row.numero_os ?? null,
+    tipoEquipamento: (row.tipo_equipamento ?? "Computador") as TipoEquipamento,
+    entreguePorNome: row.entregue_por_nome ?? null,
+    contato: row.contato ?? null,
+    acessorios: row.acessorios ?? [],
+    servicoRealizado: row.servico_realizado ?? null,
+  };
+}
+
 function mapPcEscola(row: PcEscolaRow): PcEscola {
   return {
     id: row.id,
@@ -1025,6 +1073,7 @@ function mapPcEscola(row: PcEscolaRow): PcEscola {
     reparoIniciadoEm: row.reparo_iniciado_em,
     reparoConcluidoEm: row.reparo_concluido_em,
     escola: row.escola,
+    ...detalhesDoBanco(row),
     patrimonio: row.patrimonio,
     defeito: row.defeito,
     status: row.status,
@@ -1046,6 +1095,7 @@ function mapPcSede(row: PcSedeRow): PcSede {
     reparoIniciadoEm: row.reparo_iniciado_em,
     reparoConcluidoEm: row.reparo_concluido_em,
     setor: row.setor,
+    ...detalhesDoBanco(row),
     patrimonio: row.patrimonio,
     defeito: row.defeito,
     status: row.status,

@@ -1,12 +1,22 @@
 "use client";
 
 import { Activity, useState } from "react";
+import { ModalServicoRealizado } from "@/components/manutencao/modal-servico-realizado";
 import { PainelManutencao } from "@/components/manutencao/painel-manutencao";
 import { HistoricoManutencao } from "@/components/manutencao/historico-manutencao";
 import { RegistrarManutencao } from "@/components/manutencao/registrar-manutencao";
 import { agora } from "@/lib/controle-ti/datas";
 import { mensagemErro } from "@/lib/controle-ti/erros";
-import { juntarAtendimentos, type Atendimento, type OrigemAtendimento } from "@/lib/controle-ti/manutencao";
+import {
+  formatarOs,
+  juntarAtendimentos,
+  linhasDeRetirada,
+  proximoNumeroOs,
+  reciboDeEntrada,
+  type Atendimento,
+  type DadosEntrada,
+  type OrigemAtendimento,
+} from "@/lib/controle-ti/manutencao";
 import { statusPc } from "@/lib/controle-ti/pcs";
 import type { Notificar, SessaoTI, SetDados, SolicitarAssinatura } from "@/lib/controle-ti/sessao";
 import {
@@ -79,6 +89,8 @@ export function AbaManutencao({
 }: AbaManutencaoProps) {
   const [secao, setSecao] = useState<SecaoManutencao>("painel");
   const [ocupado, setOcupado] = useState<string | null>(null);
+  /** Equipamento cujo reparo está sendo concluído (abre a janela do serviço realizado). */
+  const [concluindo, setConcluindo] = useState<Atendimento | null>(null);
   const atendimentos = juntarAtendimentos(pcEscolas, pcSede);
   const setoresSede = Array.from(new Set(pcSede.map((pc) => pc.setor))).sort((a, b) => a.localeCompare(b, "pt-BR"));
 
@@ -89,9 +101,7 @@ export function AbaManutencao({
       : { ...atual, pcSede: atual.pcSede.map((pc) => (pc.id === atualizado.id ? atualizado as PcSede : pc)) });
   }
 
-  async function registrar(
-    dados: { origem: OrigemAtendimento; local: string; patrimonio: string; defeito: string },
-  ): Promise<boolean> {
+  async function registrar(dados: DadosEntrada): Promise<boolean> {
     const local = dados.local.trim();
     const defeito = dados.defeito.trim();
     if (!local || !defeito) {
@@ -99,6 +109,13 @@ export function AbaManutencao({
       return false;
     }
     const base = {
+      // No banco o número vem da sequência; aqui vale só para a demonstração e o modo local.
+      numeroOs: sessao.client ? null : proximoNumeroOs(atendimentos),
+      tipoEquipamento: dados.tipoEquipamento,
+      entreguePorNome: dados.entreguePorNome.trim() || null,
+      contato: dados.contato.trim() || null,
+      acessorios: dados.acessorios,
+      servicoRealizado: null,
       id: crypto.randomUUID(),
       dataEntrada: agora(),
       reparoIniciadoEm: null,
@@ -109,21 +126,26 @@ export function AbaManutencao({
       comprovante: null,
       ...autoria(sessao),
     };
+    let registrado: Atendimento;
     try {
       if (dados.origem === "escola") {
         let registro: PcEscola = { ...base, escola: local };
         if (sessao.client) registro = await salvarPcEscola(sessao.client, registro);
         setDados((atual) => ({ ...atual, pcEscolas: [registro, ...atual.pcEscolas] }));
+        registrado = { chave: `escola:${registro.id}`, origem: "escola", local, pc: registro, etapa: "Recebido" };
       } else {
         let registro: PcSede = { ...base, setor: local };
         if (sessao.client) registro = await salvarPcSede(sessao.client, registro);
         setDados((atual) => ({ ...atual, pcSede: [registro, ...atual.pcSede] }));
+        registrado = { chave: `sede:${registro.id}`, origem: "sede", local, pc: registro, etapa: "Recebido" };
       }
     } catch (saveError) {
       setErro(mensagemErro(saveError, "Não foi possível registrar o equipamento."));
       return false;
     }
-    setMensagem(`Entrada registrada: ${local} — ${base.patrimonio}. O equipamento está no painel, em "Recebido".`);
+    const os = formatarOs(registrado.pc.numeroOs);
+    setMensagem(`${os ? `${os} aberta` : "Entrada registrada"}: ${local} — ${base.patrimonio}. O equipamento está no painel, em "Recebido".`);
+    if (dados.imprimirComprovante) onReimprimir(reciboDeEntrada(registrado));
     return true;
   }
 
@@ -145,19 +167,23 @@ export function AbaManutencao({
     }
   }
 
-  async function concluirReparo(atendimento: Atendimento) {
+  /** Grava o serviço realizado e passa o equipamento para "Pronto para retirada". */
+  async function concluirReparo(atendimento: Atendimento, servico: string): Promise<boolean> {
     setOcupado(atendimento.chave);
     try {
       const { pc, origem } = atendimento;
+      const servicoRealizado = servico.trim() || null;
       const atualizado = sessao.client
         ? origem === "escola"
-          ? await concluirReparoPcEscola(sessao.client, pc as PcEscola)
-          : await concluirReparoPcSede(sessao.client, pc as PcSede)
-        : { ...pc, status: statusPc.concluido, reparoConcluidoEm: agora() };
+          ? await concluirReparoPcEscola(sessao.client, pc as PcEscola, servicoRealizado)
+          : await concluirReparoPcSede(sessao.client, pc as PcSede, servicoRealizado)
+        : { ...pc, status: statusPc.concluido, reparoConcluidoEm: agora(), servicoRealizado };
       substituir(origem, atualizado);
       setMensagem(`Pronto para retirada: ${atendimento.local} — ${pc.patrimonio}.`);
+      return true;
     } catch (repairError) {
       setErro(mensagemErro(repairError, "Não foi possível concluir o reparo."));
+      return false;
     } finally {
       setOcupado(null);
     }
@@ -166,20 +192,15 @@ export function AbaManutencao({
   function registrarRetirada(atendimento: Atendimento) {
     const { pc, origem, local } = atendimento;
     const escola = origem === "escola";
+    const os = formatarOs(pc.numeroOs);
     solicitarAssinatura(
-      `Retirada do equipamento — ${escola ? "Escola" : "Setor da sede"}: ${local} | Patrimônio: ${pc.patrimonio} | Defeito: ${pc.defeito}`,
+      `Retirada do equipamento${os ? ` (${os})` : ""} — ${escola ? "Escola" : "Setor da sede"}: ${local} | Patrimônio: ${pc.patrimonio} | Serviço: ${pc.servicoRealizado || "não informado"}`,
       async ({ recebedor, documento, assinatura }) => {
         const data = agora();
         const recibo: Recibo = {
-          titulo: "COMPROVANTE DE SAÍDA DE EQUIPAMENTO — MANUTENÇÃO",
+          titulo: `COMPROVANTE DE SAÍDA DE EQUIPAMENTO — MANUTENÇÃO${os ? ` — ${os}` : ""}`,
           data,
-          linhas: [
-            `Data Entrada: ${pc.dataEntrada}`,
-            `${escola ? "Escola" : "Setor da Sede"}: ${local}`,
-            `Patrimônio: ${pc.patrimonio}`,
-            `Defeito Informado: ${pc.defeito}`,
-            "Manutenção: Concluída",
-          ],
+          linhas: linhasDeRetirada(atendimento),
           recebedor,
           documento,
           assinatura,
@@ -216,7 +237,8 @@ export function AbaManutencao({
           atendimentos={atendimentos}
           ocupado={ocupado}
           onIniciarReparo={(item) => void iniciarReparo(item)}
-          onConcluirReparo={(item) => void concluirReparo(item)}
+          onConcluirReparo={setConcluindo}
+          onImprimirEntrada={(item) => onReimprimir(reciboDeEntrada(item))}
           onRegistrarRetirada={registrarRetirada}
           onNovaEntrada={() => setSecao("registrar")}
         />
@@ -226,14 +248,29 @@ export function AbaManutencao({
         <RegistrarManutencao
           unidades={unidades}
           setoresSede={setoresSede}
+          atendimentos={atendimentos}
           onRegistrar={registrar}
           onVerPainel={() => setSecao("painel")}
         />
       </Activity>
 
       <Activity mode={secao === "historico" ? "visible" : "hidden"}>
-        <HistoricoManutencao atendimentos={atendimentos} onReimprimir={onReimprimir} />
+        <HistoricoManutencao
+          atendimentos={atendimentos}
+          onReimprimir={onReimprimir}
+          onImprimirEntrada={(item) => onReimprimir(reciboDeEntrada(item))}
+        />
       </Activity>
+
+      {concluindo && (
+        <ModalServicoRealizado
+          atendimento={concluindo}
+          onFechar={() => setConcluindo(null)}
+          onConfirmar={async (servico) => {
+            if (await concluirReparo(concluindo, servico)) setConcluindo(null);
+          }}
+        />
+      )}
     </section>
   );
 }

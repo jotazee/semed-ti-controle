@@ -35,6 +35,8 @@ export type Recibo = {
   recebedor: string;
   documento: string;
   assinatura: string;
+  /** Rótulo da pessoa no rodapé; o padrão é "Recebido por". O de entrada usa "Entregue por". */
+  rotuloRecebedor?: string;
 };
 
 export type RegistroComAutor = {
@@ -135,7 +137,19 @@ export type FechamentoMensalToner = {
   fechadoEm: string;
 };
 
-export type PcEscola = RegistroComAutor & RegistroFinalizado & {
+export type TipoEquipamento = "Computador" | "Notebook" | "Monitor" | "Impressora" | "Estabilizador" | "Outro";
+
+/** Dados do atendimento de manutenção (opcionais: registros antigos e o modo local não os têm). */
+export type DetalhesManutencao = {
+  numeroOs?: number | null;
+  tipoEquipamento?: TipoEquipamento;
+  entreguePorNome?: string | null;
+  contato?: string | null;
+  acessorios?: string[];
+  servicoRealizado?: string | null;
+};
+
+export type PcEscola = RegistroComAutor & RegistroFinalizado & DetalhesManutencao & {
   id: string;
   dataEntrada: string;
   reparoIniciadoEm: string | null;
@@ -147,7 +161,7 @@ export type PcEscola = RegistroComAutor & RegistroFinalizado & {
   comprovante: Recibo | null;
 };
 
-export type PcSede = RegistroComAutor & RegistroFinalizado & {
+export type PcSede = RegistroComAutor & RegistroFinalizado & DetalhesManutencao & {
   id: string;
   dataEntrada: string;
   reparoIniciadoEm: string | null;

@@ -1,8 +1,21 @@
 import { parseDataMovimento } from "@/lib/controle-ti/datas";
 import { obterEtapaPc, type EtapaPc } from "@/lib/controle-ti/pcs";
-import type { PcEscola, PcSede } from "@/types/controle-ti";
+import type { PcEscola, PcSede, Recibo, TipoEquipamento } from "@/types/controle-ti";
 
 export type OrigemAtendimento = "escola" | "sede";
+
+/** O que o formulário de entrada envia. */
+export type DadosEntrada = {
+  origem: OrigemAtendimento;
+  local: string;
+  patrimonio: string;
+  defeito: string;
+  tipoEquipamento: TipoEquipamento;
+  entreguePorNome: string;
+  contato: string;
+  acessorios: string[];
+  imprimirComprovante: boolean;
+};
 
 /** Um equipamento em manutenção, venha de uma escola ou de um setor da sede. */
 export type Atendimento = {
@@ -67,4 +80,81 @@ export function textoDias(dias: number): string {
   if (dias === 0) return "hoje";
   if (dias === 1) return "há 1 dia";
   return `há ${dias} dias`;
+}
+
+export const tiposEquipamento: TipoEquipamento[] = ["Computador", "Notebook", "Monitor", "Impressora", "Estabilizador", "Outro"];
+
+/** Acessórios que costumam vir junto, para marcar com um clique. */
+export const acessoriosComuns = [
+  "Fonte / carregador",
+  "Cabo de força",
+  "Cabo de vídeo",
+  "Mouse",
+  "Teclado",
+  "Bolsa / case",
+];
+
+/** "OS 0042"; registros sem número (modo local antigo) ficam sem rótulo. */
+export function formatarOs(numero: number | null | undefined): string {
+  return numero ? `OS ${String(numero).padStart(4, "0")}` : "";
+}
+
+/** Próximo número de OS no modo demonstração/local (no banco vem da sequência). */
+export function proximoNumeroOs(atendimentos: Atendimento[]): number {
+  return atendimentos.reduce((maior, item) => Math.max(maior, item.pc.numeroOs ?? 0), 0) + 1;
+}
+
+function normalizarPatrimonio(valor: string) {
+  return valor.trim().toLocaleUpperCase("pt-BR");
+}
+
+/** Atendimentos anteriores do mesmo patrimônio (ignora "S/N" e vazio), do mais novo ao mais antigo. */
+export function atendimentosDoPatrimonio(atendimentos: Atendimento[], patrimonio: string, excluirChave?: string): Atendimento[] {
+  const alvo = normalizarPatrimonio(patrimonio);
+  if (!alvo || alvo === "S/N") return [];
+  return atendimentos.filter((item) => item.chave !== excluirChave && normalizarPatrimonio(item.pc.patrimonio) === alvo);
+}
+
+function linhasDoAtendimento(atendimento: Atendimento): string[] {
+  const { pc, origem, local } = atendimento;
+  const acessorios = pc.acessorios?.length ? pc.acessorios.join(", ") : "Nenhum";
+  return [
+    `${origem === "escola" ? "Escola" : "Setor da Sede"}: ${local}`,
+    `Equipamento: ${pc.tipoEquipamento ?? "Computador"}`,
+    `Patrimônio: ${pc.patrimonio}`,
+    `Defeito Informado: ${pc.defeito}`,
+    `Acessórios: ${acessorios}`,
+  ];
+}
+
+/** Comprovante entregue a quem deixou o equipamento: serve de protocolo. */
+export function reciboDeEntrada(atendimento: Atendimento): Recibo {
+  const { pc } = atendimento;
+  const os = formatarOs(pc.numeroOs);
+  return {
+    titulo: `COMPROVANTE DE ENTRADA PARA MANUTENÇÃO${os ? ` — ${os}` : ""}`,
+    data: pc.dataEntrada,
+    linhas: [
+      ...linhasDoAtendimento(atendimento),
+      ...(pc.contato ? [`Contato: ${pc.contato}`] : []),
+      ...(pc.registradoPorNome ? [`Recebido no TI por: ${pc.registradoPorNome}`] : []),
+      "Guarde este comprovante para a retirada.",
+    ],
+    recebedor: pc.entreguePorNome || "Não informado",
+    documento: "",
+    assinatura: "",
+    rotuloRecebedor: "Entregue por",
+  };
+}
+
+/** Linhas do comprovante de retirada (o recebedor é informado na hora). */
+export function linhasDeRetirada(atendimento: Atendimento): string[] {
+  const { pc } = atendimento;
+  const os = formatarOs(pc.numeroOs);
+  return [
+    ...(os ? [`Ordem de serviço: ${os}`] : []),
+    `Data Entrada: ${pc.dataEntrada}`,
+    ...linhasDoAtendimento(atendimento),
+    `Serviço realizado: ${pc.servicoRealizado || "Não informado"}`,
+  ];
 }
