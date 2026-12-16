@@ -133,13 +133,13 @@ export default function ControleTi() {
   }
 
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
-    { id: "inicio", label: "Início", icon: <LayoutDashboard size={18} /> },
-    { id: "cartuchos", label: "Estoque", icon: <Archive size={18} /> },
-    { id: "saidas", label: "Distribuição", icon: <ArrowDownToLine size={18} /> },
-    { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={18} /> },
-    { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={18} /> },
+    { id: "inicio", label: "Início", icon: <LayoutDashboard size={16} /> },
+    { id: "cartuchos", label: "Estoque", icon: <Archive size={16} /> },
+    { id: "saidas", label: "Distribuição", icon: <ArrowDownToLine size={16} /> },
+    { id: "pcs-escolas", label: "PCs das Escolas", icon: <School size={16} /> },
+    { id: "pcs-sede", label: "PCs da Sede", icon: <Building2 size={16} /> },
     ...(ehAdmin
-      ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={18} /> }]
+      ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={16} /> }]
       : []),
   ];
   // As abas ficam montadas (ocultas pelo Activity) para preservar os rascunhos dos formulários.
@@ -155,7 +155,22 @@ export default function ControleTi() {
         onVisualizarLogin={podeVisualizarLoginLocal ? () => setLoginPreviewLocal(true) : undefined}
         onEditarEmail={() => setEditandoEmail(true)}
         onSair={() => void sair()}
-      />
+      >
+        <nav className="tabs" aria-label="Seções do sistema">
+          {tabs.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={aba === item.id ? "tab active" : "tab"}
+              aria-current={aba === item.id ? "page" : undefined}
+              onClick={() => setAba(item.id)}
+            >
+              {item.icon}
+              {item.label}
+            </button>
+          ))}
+        </nav>
+      </Topbar>
       {editandoEmail && sessao.client && perfil && (
         <ModalEmailRecuperacao
           client={sessao.client}
@@ -168,20 +183,6 @@ export default function ControleTi() {
           }}
         />
       )}
-
-      <nav className="tabs" aria-label="Seções do sistema">
-        {tabs.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={aba === item.id ? "tab active" : "tab"}
-            onClick={() => setAba(item.id)}
-          >
-            {item.icon}
-            {item.label}
-          </button>
-        ))}
-      </nav>
 
       {(mensagem || erro) && (
         <div className={`toast ${erro ? "toast-error" : ""}`} role="status">

@@ -1,6 +1,9 @@
-import { LogOut, Mail } from "lucide-react";
+"use client";
+
+import { ChevronDown, Eye, LogOut, Mail, Moon, Sun, UserRound } from "lucide-react";
 import Image from "next/image";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { ModoOperacao } from "@/lib/controle-ti/sessao";
 import type { UsuarioTI } from "@/types/controle-ti";
 
@@ -14,8 +17,23 @@ type TopbarProps = {
   /** Abre o cadastro do e-mail que recebe os códigos de recuperação de senha. */
   onEditarEmail: () => void;
   onSair: () => void;
+  /** As abas do sistema, exibidas no meio da barra. */
+  children: ReactNode;
 };
 
+/** Primeira letra do primeiro e do último nome: "José Carlos Silva" → "JS". */
+function iniciais(nome: string) {
+  const partes = nome.trim().split(/\s+/).filter(Boolean);
+  if (partes.length === 0) return "";
+  const primeira = partes[0][0];
+  const ultima = partes.length > 1 ? partes[partes.length - 1][0] : "";
+  return `${primeira}${ultima}`.toLocaleUpperCase("pt-BR");
+}
+
+/**
+ * Cabeçalho fixo em uma só faixa: marca, abas e o menu do usuário
+ * (e-mail de recuperação, tema e sair).
+ */
 export function Topbar({
   modo,
   perfil,
@@ -24,60 +42,120 @@ export function Topbar({
   onVisualizarLogin,
   onEditarEmail,
   onSair,
+  children,
 }: TopbarProps) {
+  const [menuAberto, setMenuAberto] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const conectado = modo !== "demo" && modo !== "local";
+  const emailPendente = conectado && Boolean(perfil) && !perfil?.emailRecuperacao;
+  const TemaIcone = temaEscuro ? Sun : Moon;
+
+  // Fecha o menu ao clicar fora dele ou ao apertar Esc.
+  useEffect(() => {
+    if (!menuAberto) return;
+    function aoClicar(event: PointerEvent) {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuAberto(false);
+    }
+    function aoTeclar(event: KeyboardEvent) {
+      if (event.key === "Escape") setMenuAberto(false);
+    }
+    document.addEventListener("pointerdown", aoClicar);
+    document.addEventListener("keydown", aoTeclar);
+    return () => {
+      document.removeEventListener("pointerdown", aoClicar);
+      document.removeEventListener("keydown", aoTeclar);
+    };
+  }, [menuAberto]);
+
+  function escolher(acao: () => void) {
+    setMenuAberto(false);
+    acao();
+  }
+
   return (
     <header className="topbar">
       <div className="topbar-brand">
-        <div className="brand-mark">
-          <Image
-            src="/brasao-sao-pedro-da-aldeia.png"
-            alt="Brasão de São Pedro da Aldeia"
-            width={58}
-            height={58}
-            className="brand-crest"
-          />
-        </div>
-        <div>
-          <h1>Prefeitura Municipal de São Pedro da Aldeia</h1>
-          <p>Secretaria Municipal de Educação — Controle do Setor de TI</p>
+        <Image
+          src="/brasao-sao-pedro-da-aldeia.png"
+          alt="Brasão de São Pedro da Aldeia"
+          width={40}
+          height={40}
+          className="topbar-crest"
+        />
+        <div className="topbar-title">
+          <strong>Controle de TI</strong>
+          <span>SEMED · São Pedro da Aldeia</span>
         </div>
       </div>
-      <div className="session-actions">
-        <ThemeToggle temaEscuro={temaEscuro} onAlternarTema={onAlternarTema} />
-        {modo === "demo" ? (
-          <span className="local-mode-tag">Demonstração local — sem gravação</span>
-        ) : modo === "local" ? (
-          <>
-            {onVisualizarLogin && (
-              <button className="button secondary" type="button" onClick={onVisualizarLogin}>
-                Visualizar login
-              </button>
-            )}
-            <span className="local-mode-tag">Modo local</span>
-          </>
-        ) : (
-          <>
-            <span className="session-user">
-              {perfil
-                ? `${perfil.nome} · Matrícula ${perfil.matricula}${perfil.papel === "admin" ? " · Administrador" : ""}`
-                : "Usuário"}
+
+      {children}
+
+      <div className="topbar-actions">
+        {modo === "demo" && <span className="topbar-tag">Demonstração</span>}
+        {modo === "local" && <span className="topbar-tag">Modo local</span>}
+
+        <div className="user-menu" ref={menuRef}>
+          <button
+            className="user-menu-button"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={menuAberto}
+            aria-label="Abrir o menu do usuário"
+            onClick={() => setMenuAberto((aberto) => !aberto)}
+          >
+            <span className="user-avatar">
+              {perfil ? iniciais(perfil.nome) : <UserRound size={18} />}
+              {emailPendente && <span className="user-avatar-alert" aria-hidden="true" />}
             </span>
-            {perfil && (
-              <button
-                className={`button logout-button${perfil.emailRecuperacao ? "" : " email-pendente"}`}
-                type="button"
-                onClick={onEditarEmail}
-                title={perfil.emailRecuperacao ? `E-mail de recuperação: ${perfil.emailRecuperacao}` : undefined}
-              >
-                <Mail size={16} />
-                {perfil.emailRecuperacao ? "E-mail" : "Cadastrar e-mail de recuperação"}
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+
+          {menuAberto && (
+            <div className="user-menu-panel" role="menu">
+              <div className="user-menu-header">
+                {perfil ? (
+                  <>
+                    <strong>{perfil.nome}</strong>
+                    <span>
+                      Matrícula {perfil.matricula}
+                      {perfil.papel === "admin" ? " · Administrador" : ""}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <strong>{modo === "demo" ? "Demonstração" : "Modo local"}</strong>
+                    <span>{modo === "demo" ? "Nada é gravado" : "Dados só neste navegador"}</span>
+                  </>
+                )}
+              </div>
+              {conectado && perfil && (
+                <button className="user-menu-item" type="button" role="menuitem" onClick={() => escolher(onEditarEmail)}>
+                  <Mail size={16} />
+                  <span>E-mail de recuperação</span>
+                  {emailPendente
+                    ? <em className="user-menu-badge">Cadastrar</em>
+                    : <small title={perfil.emailRecuperacao ?? undefined}>{perfil.emailRecuperacao}</small>}
+                </button>
+              )}
+              <button className="user-menu-item" type="button" role="menuitem" onClick={() => escolher(onAlternarTema)}>
+                <TemaIcone size={16} />
+                <span>{temaEscuro ? "Tema claro" : "Tema escuro"}</span>
               </button>
-            )}
-            <button className="button logout-button" type="button" onClick={onSair}>
-              <LogOut size={16} />Sair
-            </button>
-          </>
-        )}
+              {onVisualizarLogin && (
+                <button className="user-menu-item" type="button" role="menuitem" onClick={() => escolher(onVisualizarLogin)}>
+                  <Eye size={16} />
+                  <span>Visualizar login</span>
+                </button>
+              )}
+              {conectado && (
+                <button className="user-menu-item danger" type="button" role="menuitem" onClick={() => escolher(onSair)}>
+                  <LogOut size={16} />
+                  <span>Sair</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
