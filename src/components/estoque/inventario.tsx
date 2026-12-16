@@ -4,7 +4,8 @@ import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { EditarProduto } from "@/components/estoque/editar-produto";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
-import { coresProduto, estoqueBaixoLimite, tiposSuprimento } from "@/lib/controle-ti/constantes";
+import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
+import { seloEstoque } from "@/lib/controle-ti/produtos";
 import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { Cartucho, ModeloProduto } from "@/types/controle-ti";
 
@@ -78,9 +79,7 @@ export function Inventario({ sessao, cartuchos, modelosProduto, setDados, setMen
                 </td><td>{item.tipo}</td><td>{item.cor ?? "—"}</td>
                 <td><strong>{item.modelo}</strong></td>
                 <td>
-                  <span className={item.estoque <= estoqueBaixoLimite ? "badge low-stock" : "badge ok"}>
-                    {item.estoque} un.{item.estoque <= estoqueBaixoLimite ? " · Baixo" : ""}
-                  </span>
+                  <span className={seloEstoque(item.estoque).classe}>{seloEstoque(item.estoque).texto}</span>
                 </td>
                 <td>{item.ultimaEntrada}</td>
                 <td>

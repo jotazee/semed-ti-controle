@@ -227,6 +227,8 @@ button, input, select { font: inherit; }
 .dashboard-stat > small { grid-column: 2; color: var(--muted); font-size: 11px; }
 .dashboard-stat-warning { border-color: #e8c976; background: #fffaf0; }
 .dashboard-stat-warning > svg, .dashboard-stat-warning > strong { color: #966300; }
+.dashboard-stat-danger { border-color: #f1a5a5; background: #fff5f5; }
+.dashboard-stat-danger > svg, .dashboard-stat-danger > strong, .dashboard-stat-danger b { color: #b42318; }
 .dashboard-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .dashboard-list { display: grid; gap: 0; margin: 0 0 16px; padding: 0; list-style: none; }
 .dashboard-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); padding: 10px 0; }
@@ -355,6 +357,7 @@ th { background: var(--table-heading); color: var(--heading); font-size: 12px; }
 .badge.ok { background: #d6f1df; color: #125c2e; }
 .badge.pending { background: #fff0c2; color: #765400; }
 .badge.low-stock { border: 1px solid #e8c976; background: #fff0c2; color: #765400; }
+.badge.out-of-stock { border: 1px solid #f1a5a5; background: #fde2e2; color: #a61b1b; }
 .repair-history { min-width: 130px; white-space: normal; }
 .repair-history summary { color: var(--blue); font-size: 12px; font-weight: 700; cursor: pointer; }
 .repair-history ol { display: grid; gap: 8px; min-width: 190px; margin: 8px 0 0; padding-left: 20px; }
@@ -660,6 +663,9 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 :root[data-theme="dark"] .badge.ok { background: #153d29; color: #a6e3ba; }
 :root[data-theme="dark"] .badge.pending { background: #4b3b13; color: #f6dc93; }
 :root[data-theme="dark"] .badge.low-stock { border-color: #8c6b25; background: #4b3b13; color: #f6dc93; }
+:root[data-theme="dark"] .badge.out-of-stock { border-color: #7a3434; background: #4c1d1d; color: #fca5a5; }
+:root[data-theme="dark"] .dashboard-stat-danger { border-color: #7a3434; background: #2e1b1b; }
+:root[data-theme="dark"] .dashboard-stat-danger > svg, :root[data-theme="dark"] .dashboard-stat-danger > strong, :root[data-theme="dark"] .dashboard-stat-danger b { color: #fca5a5; }
 :root[data-theme="dark"] .dashboard-stat-warning { border-color: #8c6b25; background: #282314; }
 :root[data-theme="dark"] .dashboard-stat-warning > svg,
 :root[data-theme="dark"] .dashboard-stat-warning > strong { color: #f6dc93; }

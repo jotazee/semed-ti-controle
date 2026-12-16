@@ -1,3 +1,4 @@
+import { estoqueBaixoLimite } from "@/lib/controle-ti/constantes";
 import type { Cartucho, CorProduto, TipoSuprimento } from "@/types/controle-ti";
 
 export function descreverProduto(
@@ -38,4 +39,21 @@ export function gerarCodigoInterno(tipo: TipoSuprimento, cartuchos: Cartucho[]) 
     codigo = `${prefixo}-${String(valor % 1_000_000_000).padStart(9, "0")}`;
   } while (encontrarProduto(cartuchos, codigo));
   return codigo;
+}
+
+export type SituacaoEstoque = "zerado" | "baixo" | "ok";
+
+/** Zerado (vermelho), baixo até o limite (amarelo) ou ok (verde). */
+export function situacaoEstoque(estoque: number): SituacaoEstoque {
+  if (estoque <= 0) return "zerado";
+  if (estoque <= estoqueBaixoLimite) return "baixo";
+  return "ok";
+}
+
+/** Selo do saldo: classe e texto, iguais no Inventário e no Início. */
+export function seloEstoque(estoque: number): { classe: string; texto: string } {
+  const situacao = situacaoEstoque(estoque);
+  if (situacao === "zerado") return { classe: "badge out-of-stock", texto: "0 un. · Sem estoque" };
+  if (situacao === "baixo") return { classe: "badge low-stock", texto: `${estoque} un. · Baixo` };
+  return { classe: "badge ok", texto: `${estoque} un.` };
 }

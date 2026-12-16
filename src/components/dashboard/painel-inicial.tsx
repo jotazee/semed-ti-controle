@@ -4,7 +4,7 @@ import { AlertTriangle, CheckCircle2, Package, Wrench } from "lucide-react";
 import { estoqueBaixoLimite } from "@/lib/controle-ti/constantes";
 import { parseDataMovimento } from "@/lib/controle-ti/datas";
 import { obterEtapaPc, type EtapaPc } from "@/lib/controle-ti/pcs";
-import { produtosAtivos } from "@/lib/controle-ti/produtos";
+import { produtosAtivos, seloEstoque, situacaoEstoque } from "@/lib/controle-ti/produtos";
 import type { ControleData, TabId } from "@/types/controle-ti";
 
 type PainelInicialProps = {
@@ -16,6 +16,7 @@ export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
   const estoqueBaixo = produtosAtivos(dados.cartuchos)
     .filter((produto) => produto.estoque <= estoqueBaixoLimite)
     .sort((a, b) => a.estoque - b.estoque);
+  const zerados = estoqueBaixo.filter((produto) => situacaoEstoque(produto.estoque) === "zerado").length;
   const computadores = [
     ...dados.pcEscolas.map((pc) => ({
       id: pc.id,
@@ -50,11 +51,15 @@ export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
       </header>
 
       <div className="dashboard-stats">
-        <article className="dashboard-stat dashboard-stat-warning">
+        <article className={`dashboard-stat ${zerados ? "dashboard-stat-danger" : "dashboard-stat-warning"}`}>
           <AlertTriangle size={22} />
           <span>Estoque baixo</span>
           <strong>{estoqueBaixo.length}</strong>
-          <small>Produtos com {estoqueBaixoLimite} unidades ou menos</small>
+          <small>
+            {zerados
+              ? <><b>{zerados} sem estoque</b> · {estoqueBaixo.length - zerados} com {estoqueBaixoLimite} unidades ou menos</>
+              : <>Produtos com {estoqueBaixoLimite} unidades ou menos</>}
+          </small>
         </article>
         <article className="dashboard-stat">
           <Package size={22} />
@@ -94,7 +99,7 @@ export function PainelInicial({ dados, onAbrirAba }: PainelInicialProps) {
                       <strong>{produto.tipo}{produto.cor ? ` · ${produto.cor}` : ""} — {produto.modelo}</strong>
                       <small>Código: {produto.codigo}</small>
                     </div>
-                    <span className="badge low-stock">{produto.estoque} un.</span>
+                    <span className={seloEstoque(produto.estoque).classe}>{seloEstoque(produto.estoque).texto}</span>
                   </li>
                 ))}
               </ul>
