@@ -939,3 +939,39 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
   .manutencao-actions { flex-direction: column-reverse; align-items: stretch; }
   .checkbox-inline { order: 3; margin-right: 0; }
 }
+
+/* Inventário: coluna Produto com modelo em destaque, etiquetas de tipo e cor */
+.produto-celula { display: grid; gap: 6px; min-width: 220px; }
+.produto-modelo { color: var(--heading); font-size: 15px; font-weight: 800; letter-spacing: 0.01em; text-transform: uppercase; }
+.produto-etiquetas { display: flex; flex-wrap: wrap; gap: 6px; }
+.tipo-tag, .cor-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.tipo-tag { color: #0f5596; background: #e0ecf8; }
+.tipo-tag.tipo-cilindro { color: #6b3fa0; background: #efe5fa; }
+.tipo-tag.tipo-belt { color: #0f766e; background: #d9f3ef; }
+.tipo-tag.tipo-unidade-de-fusao { color: #9a3412; background: #fde9dc; }
+.tipo-tag.tipo-outro { color: #475569; background: #e9eef3; }
+.cor-tag { border-color: var(--border); color: var(--text); background: var(--surface); }
+.cor-bolinha { width: 12px; height: 12px; border: 1px solid rgba(0, 0, 0, 0.25); border-radius: 50%; }
+.cor-preto { background: #1f2328; }
+.cor-ciano { background: #00a3e0; }
+.cor-magenta { background: #d6007e; }
+.cor-amarelo { background: #ffd400; }
+.inventario-saldo .badge { padding: 6px 12px; font-size: 13px; }
+.produto-codigo { color: var(--muted); font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+:root[data-theme="dark"] .tipo-tag { color: #9fd0f5; background: #1d3a55; }
+:root[data-theme="dark"] .tipo-tag.tipo-cilindro { color: #d6bdf5; background: #3a2a52; }
+:root[data-theme="dark"] .tipo-tag.tipo-belt { color: #99f0e2; background: #173b37; }
+:root[data-theme="dark"] .tipo-tag.tipo-unidade-de-fusao { color: #fdba8c; background: #45261a; }
+:root[data-theme="dark"] .tipo-tag.tipo-outro { color: #cbd5e1; background: #2c3a46; }
+:root[data-theme="dark"] .cor-bolinha { border-color: rgba(255, 255, 255, 0.35); }

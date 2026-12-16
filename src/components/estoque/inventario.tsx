@@ -17,6 +17,11 @@ type InventarioProps = {
   setMensagem: Notificar;
 };
 
+/** Classe CSS do tipo: "Unidade de fusão" → "unidade-de-fusao". */
+function classeTipo(tipo: string) {
+  return tipo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, "-");
+}
+
 export function Inventario({ sessao, cartuchos, modelosProduto, setDados, setMensagem }: InventarioProps) {
   const [editando, setEditando] = useState<string | null>(null);
   const produtoEditado = cartuchos.find((item) => item.codigo === editando);
@@ -65,20 +70,33 @@ export function Inventario({ sessao, cartuchos, modelosProduto, setDados, setMen
       </div>
       <TableWrap>
         <table>
-          <thead><tr><th>Código</th><th>Tipo</th><th>Cor</th><th>Produto / modelo</th><th>Saldo</th><th>Última entrada</th><th>Ações</th></tr></thead>
+          <thead><tr><th>Produto</th><th>Saldo</th><th>Última entrada</th><th>Ações</th></tr></thead>
           <tbody>
             {cartuchosFiltrados.length === 0 ? (
-              <EmptyRow colSpan={7} text={cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado."} />
+              <EmptyRow colSpan={4} text={cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado."} />
             ) : cartuchosFiltrados.map((item) => (
               <tr key={item.codigo}>
                 <td>
-                  {item.codigo}
-                  {item.codigosVinculados?.map((vinculado) => (
-                    <small key={vinculado} className="linked-code" title="Código de barras vinculado">+ {vinculado}</small>
-                  ))}
-                </td><td>{item.tipo}</td><td>{item.cor ?? "—"}</td>
-                <td><strong>{item.modelo}</strong></td>
-                <td>
+                  <div className="produto-celula">
+                    <strong className="produto-modelo">{item.modelo}</strong>
+                    <div className="produto-etiquetas">
+                      <span className={`tipo-tag tipo-${classeTipo(item.tipo)}`}>{item.tipo}</span>
+                      {item.cor && (
+                        <span className="cor-tag">
+                          <span className={`cor-bolinha cor-${item.cor.toLocaleLowerCase("pt-BR")}`} aria-hidden="true" />
+                          {item.cor}
+                        </span>
+                      )}
+                    </div>
+                    <span className="produto-codigo">
+                      {item.codigo}
+                      {item.codigosVinculados?.map((vinculado) => (
+                        <small key={vinculado} className="linked-code" title="Código de barras vinculado">+ {vinculado}</small>
+                      ))}
+                    </span>
+                  </div>
+                </td>
+                <td className="inventario-saldo">
                   <span className={seloEstoque(item.estoque).classe}>{seloEstoque(item.estoque).texto}</span>
                 </td>
                 <td>{item.ultimaEntrada}</td>
