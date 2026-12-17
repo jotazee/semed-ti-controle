@@ -1,4 +1,4 @@
-export type TabId = "inicio" | "cartuchos" | "saidas" | "manutencao" | "admin";
+export type TabId = "inicio" | "cartuchos" | "saidas" | "manutencao" | "chamados" | "admin";
 
 export type TipoSuprimento =
   | "Toner"

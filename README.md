@@ -6,6 +6,12 @@ Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento me
 
 O painel inicial resume alertas de estoque baixo e computadores pendentes, com atalhos para abrir as áreas relacionadas.
 
+## Protótipo da área de chamados
+
+A aba **Chamados** é, por enquanto, um protótipo visual local: mostra registros de exemplo e permite testar o agendamento com data, horário e equipe, a saída para atendimento, a conclusão e o cancelamento. A equipe não cadastra chamados manualmente; eles deverão chegar pelo app de celular. Os dados de exemplo ficam somente na memória da página e são descartados ao atualizar; não são enviados ao Supabase nem ao app.
+
+Na futura integração, o app deverá enviar os dados do solicitante (escola/setor, nome, telefone, tipo de problema, descrição e prioridade). O sistema deverá atribuir número, data e status inicial **Recebido**; agendamento, equipe, etapas internas e resultado do atendimento são atualizados pela equipe de TI. A forma segura de receber os pedidos ainda precisa ser implementada; não coloque chaves secretas no aplicativo móvel nem habilite gravação pública direta nas tabelas.
+
 ## Configuração do Supabase
 
 1. Crie um projeto Supabase. O plano gratuito pode ter limites de uso e de disponibilidade; confira as condições atuais no painel do serviço.

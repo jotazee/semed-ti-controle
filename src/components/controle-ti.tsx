@@ -4,6 +4,7 @@ import {
   Archive,
   ArrowDownToLine,
   Check,
+  ClipboardList,
   LayoutDashboard,
   ShieldCheck,
   Wrench,
@@ -20,6 +21,7 @@ import { BannerModo, CartaoMigracao } from "@/components/layout/avisos-sistema";
 import { ModalEmailRecuperacao } from "@/components/layout/modal-email-recuperacao";
 import { Topbar } from "@/components/layout/topbar";
 import { AbaManutencao } from "@/components/manutencao/aba-manutencao";
+import { AbaChamados } from "@/components/chamados/aba-chamados";
 import { ModalAssinatura } from "@/components/recibos/modal-assinatura";
 import { ReciboImpressao } from "@/components/recibos/recibo-impressao";
 import { AbaSaidas } from "@/components/saidas/aba-saidas";
@@ -136,6 +138,7 @@ export default function ControleTi() {
     { id: "cartuchos", label: "Estoque", icon: <Archive size={16} /> },
     { id: "saidas", label: "Distribuição", icon: <ArrowDownToLine size={16} /> },
     { id: "manutencao", label: "Manutenção", icon: <Wrench size={16} /> },
+    { id: "chamados", label: "Chamados", icon: <ClipboardList size={16} /> },
     ...(ehAdmin
       ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={16} /> }]
       : []),
@@ -252,6 +255,10 @@ export default function ControleTi() {
             solicitarAssinatura={solicitarAssinatura}
             onReimprimir={imprimirRecibo}
           />
+        </Activity>
+
+        <Activity mode={modoAba("chamados")}>
+          <AbaChamados setMensagem={setMensagem} />
         </Activity>
 
         {ehAdmin && (
