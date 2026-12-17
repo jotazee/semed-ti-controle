@@ -45,6 +45,16 @@ Na aba **Administração**, use **Catálogo de produtos** para cadastrar modelos
 
 As funções administrativas são verificadas também no banco de dados. A interface ocultar uma opção não é o único controle de permissão.
 
+### Permissões por área
+
+Em **Administração → Usuários e acessos**, escolha o que cada pessoa pode fazer no **Estoque**, na **Distribuição** e na **Manutenção**:
+
+- **Sem acesso**: a aba some do menu e do Início, e o banco não entrega os dados dessa área.
+- **Só ver**: a pessoa consulta, mas não registra nem edita. No Estoque ficam só o Inventário (sem o botão Editar) e o Histórico; na Distribuição, só o histórico; na Manutenção, o painel e o histórico sem os botões de etapa.
+- **Ver e alterar**: uso completo.
+
+Mude os seletores e clique em **Salvar** na linha do usuário. A mudança vale quando a pessoa abrir ou atualizar o sistema. Administradores sempre têm acesso total, e usuários novos começam com acesso total até serem restringidos.
+
 ## Modo de demonstração e modo local
 
 Há dois modos sem gravação no Supabase:

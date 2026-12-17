@@ -975,3 +975,31 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 :root[data-theme="dark"] .tipo-tag.tipo-unidade-de-fusao { color: #fdba8c; background: #45261a; }
 :root[data-theme="dark"] .tipo-tag.tipo-outro { color: #cbd5e1; background: #2c3a46; }
 :root[data-theme="dark"] .cor-bolinha { border-color: rgba(255, 255, 255, 0.35); }
+
+/* Administração: usuários e acessos */
+.usuarios-busca { max-width: 320px; margin-bottom: 12px; }
+.tabela-acessos td { vertical-align: middle; }
+.usuario-detalhe { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.nivel-acesso {
+  min-width: 132px;
+  height: 36px;
+  border: 1px solid var(--field-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  background: var(--field-background);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 13px;
+}
+.nivel-acesso:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(11, 79, 138, 0.11); }
+.nivel-acesso:disabled { cursor: not-allowed; opacity: 0.7; }
+.nivel-acesso.nivel-alterar { border-color: #9fd3b0; background: #eefaf2; color: #125c2e; }
+.nivel-acesso.nivel-ver { border-color: #e8c976; background: #fff8e1; color: #765400; }
+.nivel-acesso.nivel-nenhum { border-color: #f1a5a5; background: #fdeeee; color: #a61b1b; }
+.tabela-acessos tr.linha-alterada td { background: var(--surface-alt); }
+.badge.acesso-total { background: #e0ecf8; color: #0b4f8a; padding: 6px 12px; font-size: 12px; }
+:root[data-theme="dark"] .nivel-acesso.nivel-alterar { border-color: #2f6b45; background: #153d29; color: #a6e3ba; }
+:root[data-theme="dark"] .nivel-acesso.nivel-ver { border-color: #8c6b25; background: #4b3b13; color: #f6dc93; }
+:root[data-theme="dark"] .nivel-acesso.nivel-nenhum { border-color: #7a3434; background: #4c1d1d; color: #fca5a5; }
+:root[data-theme="dark"] .badge.acesso-total { background: #1c3550; color: #a9cdf0; }
+.dashboard-columns > :only-child { grid-column: 1 / -1; }

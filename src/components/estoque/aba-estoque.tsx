@@ -18,6 +18,8 @@ const secoesEstoque: { id: SecaoEstoque; label: string }[] = [
 ];
 
 type AbaEstoqueProps = {
+  /** false: só consulta (some a Entrada e os botões de editar). */
+  podeAlterar: boolean;
   sessao: SessaoTI;
   dados: ControleData;
   modelosProduto: ModeloProduto[];
@@ -29,6 +31,7 @@ type AbaEstoqueProps = {
 };
 
 export function AbaEstoque({
+  podeAlterar,
   sessao,
   dados,
   modelosProduto,
@@ -38,14 +41,16 @@ export function AbaEstoque({
   onImprimirEtiqueta,
   onImprimirHistorico,
 }: AbaEstoqueProps) {
-  const [secaoAtiva, setSecaoAtiva] = useState<SecaoEstoque>("entrada");
+  const [secaoEscolhida, setSecaoAtiva] = useState<SecaoEstoque>(podeAlterar ? "entrada" : "inventario");
+  const secoes = podeAlterar ? secoesEstoque : secoesEstoque.filter((secao) => secao.id !== "entrada");
+  const secaoAtiva = !podeAlterar && secaoEscolhida === "entrada" ? "inventario" : secaoEscolhida;
   const descreverProdutoHistorico = criarDescritorHistorico(dados.cartuchos);
   const ativos = produtosAtivos(dados.cartuchos);
 
   return (
     <section className="panel">
       <nav className="section-switcher" aria-label="Seções do estoque">
-        {secoesEstoque.map((secao) => (
+        {secoes.map((secao) => (
           <button
             key={secao.id}
             className={`button compact ${secaoAtiva === secao.id ? "primary" : "secondary"}`}
@@ -58,20 +63,23 @@ export function AbaEstoque({
         ))}
       </nav>
 
-      <Activity mode={secaoAtiva === "entrada" ? "visible" : "hidden"}>
-        <EntradaProduto
-          sessao={sessao}
-          cartuchos={dados.cartuchos}
-          modelosProduto={modelosProduto}
-          setDados={setDados}
-          setMensagem={setMensagem}
-          setErro={setErro}
-          onImprimirEtiqueta={onImprimirEtiqueta}
-        />
-      </Activity>
+      {podeAlterar && (
+        <Activity mode={secaoAtiva === "entrada" ? "visible" : "hidden"}>
+          <EntradaProduto
+            sessao={sessao}
+            cartuchos={dados.cartuchos}
+            modelosProduto={modelosProduto}
+            setDados={setDados}
+            setMensagem={setMensagem}
+            setErro={setErro}
+            onImprimirEtiqueta={onImprimirEtiqueta}
+          />
+        </Activity>
+      )}
 
       <Activity mode={secaoAtiva === "inventario" ? "visible" : "hidden"}>
         <Inventario
+          podeAlterar={podeAlterar}
           sessao={sessao}
           cartuchos={ativos}
           modelosProduto={modelosProduto}

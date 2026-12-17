@@ -52,6 +52,14 @@ export type RegistroFinalizado = {
   finalizadoEm: string | null;
 };
 
+/** Áreas do sistema que o administrador pode restringir por usuário. */
+export type AreaSistema = "estoque" | "distribuicao" | "manutencao";
+
+/** nenhum: a área some; ver: só consulta; alterar: consulta e registra. */
+export type NivelAcesso = "nenhum" | "ver" | "alterar";
+
+export type AcessosUsuario = Record<AreaSistema, NivelAcesso>;
+
 export type UsuarioTI = {
   userId: string;
   matricula: string;
@@ -59,6 +67,17 @@ export type UsuarioTI = {
   papel: "admin" | "operador";
   /** E-mail real que recebe os códigos de recuperação de senha; null se ainda não cadastrado. */
   emailRecuperacao: string | null;
+  /** O que o usuário pode fazer em cada área (administradores sempre têm acesso total). */
+  acessos: AcessosUsuario;
+};
+
+/** Usuário como aparece na lista da Administração. */
+export type UsuarioComAcessos = {
+  userId: string;
+  nome: string;
+  matricula: string;
+  papel: "admin" | "operador";
+  acessos: AcessosUsuario;
 };
 
 export type SolicitacaoAcessoTI = {

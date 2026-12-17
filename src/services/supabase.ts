@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
+import { nivelValido } from "@/lib/controle-ti/acessos";
 import type {
+  AcessosUsuario,
   AjusteCartucho,
   Cartucho,
   ControleData,
@@ -9,6 +11,7 @@ import type {
   FechamentoMensalToner,
   MesMovimentacoesToner,
   ModeloProduto,
+  NivelAcesso,
   PcEscola,
   PcSede,
   Recibo,
@@ -17,6 +20,7 @@ import type {
   SolicitacaoAcessoTI,
   TipoEquipamento,
   TipoSuprimento,
+  UsuarioComAcessos,
   UsuarioTI,
 } from "@/types/controle-ti";
 
@@ -187,6 +191,19 @@ type UsuarioTiRow = {
   ativo: boolean;
   papel: "admin" | "operador";
   email_recuperacao: string | null;
+  acesso_estoque: string;
+  acesso_distribuicao: string;
+  acesso_manutencao: string;
+};
+
+type UsuarioComAcessosRow = {
+  user_id: string;
+  nome: string;
+  matricula: string;
+  papel: "admin" | "operador";
+  acesso_estoque: string;
+  acesso_distribuicao: string;
+  acesso_manutencao: string;
 };
 
 type SolicitacaoAcessoTiRow = {
@@ -353,6 +370,19 @@ type Database = {
         };
         Returns: undefined;
       };
+      listar_usuarios_ti: {
+        Args: Record<string, never>;
+        Returns: UsuarioComAcessosRow[];
+      };
+      definir_acessos_usuario_ti: {
+        Args: {
+          p_user_id: string;
+          p_estoque: NivelAcesso;
+          p_distribuicao: NivelAcesso;
+          p_manutencao: NivelAcesso;
+        };
+        Returns: undefined;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -382,7 +412,7 @@ export async function carregarPerfilTI(
 ): Promise<UsuarioTI | null> {
   const { data, error } = await client
     .from("usuarios_ti")
-    .select("user_id, matricula, nome, papel, email_recuperacao")
+    .select("user_id, matricula, nome, papel, email_recuperacao, acesso_estoque, acesso_distribuicao, acesso_manutencao")
     .eq("user_id", userId)
     .eq("ativo", true)
     .maybeSingle();
@@ -394,7 +424,44 @@ export async function carregarPerfilTI(
     nome: data.nome,
     papel: data.papel,
     emailRecuperacao: data.email_recuperacao,
+    acessos: acessosDoBanco(data),
   };
+}
+
+function acessosDoBanco(row: Pick<UsuarioTiRow, "acesso_estoque" | "acesso_distribuicao" | "acesso_manutencao">): AcessosUsuario {
+  return {
+    estoque: nivelValido(row.acesso_estoque),
+    distribuicao: nivelValido(row.acesso_distribuicao),
+    manutencao: nivelValido(row.acesso_manutencao),
+  };
+}
+
+/** Administração: usuários ativos com o que cada um pode fazer. */
+export async function listarUsuariosTI(client: SupabaseClient): Promise<UsuarioComAcessos[]> {
+  const { data, error } = await client.rpc("listar_usuarios_ti");
+  if (error) throw error;
+  return data.map((row) => ({
+    userId: row.user_id,
+    nome: row.nome,
+    matricula: row.matricula,
+    papel: row.papel,
+    acessos: acessosDoBanco(row),
+  }));
+}
+
+/** Administração: troca os acessos de um usuário (não vale para administradores). */
+export async function definirAcessosUsuarioTI(
+  client: SupabaseClient,
+  userId: string,
+  acessos: AcessosUsuario,
+): Promise<void> {
+  const { error } = await client.rpc("definir_acessos_usuario_ti", {
+    p_user_id: userId,
+    p_estoque: acessos.estoque,
+    p_distribuicao: acessos.distribuicao,
+    p_manutencao: acessos.manutencao,
+  });
+  if (error) throw error;
 }
 
 /** Cadastra (ou troca) o e-mail que recebe os códigos de recuperação de senha do usuário atual. */

@@ -17,6 +17,8 @@ import type { Cartucho, Recibo, SaidaCartucho } from "@/types/controle-ti";
 type SecaoDistribuicao = "registrar" | "historico";
 
 type AbaSaidasProps = {
+  /** false: só consulta (some o "Registrar distribuição"). */
+  podeAlterar: boolean;
   sessao: SessaoTI;
   cartuchos: Cartucho[];
   saidas: SaidaCartucho[];
@@ -29,6 +31,7 @@ type AbaSaidasProps = {
 };
 
 export function AbaSaidas({
+  podeAlterar,
   sessao,
   cartuchos,
   saidas,
@@ -39,7 +42,8 @@ export function AbaSaidas({
   onReimprimir,
   onImprimirHistorico,
 }: AbaSaidasProps) {
-  const [secaoAtiva, setSecaoAtiva] = useState<SecaoDistribuicao>("registrar");
+  const [secaoEscolhida, setSecaoAtiva] = useState<SecaoDistribuicao>(podeAlterar ? "registrar" : "historico");
+  const secaoAtiva = podeAlterar ? secaoEscolhida : "historico";
   const [saidaCodigo, setSaidaCodigo] = useState("");
   const [saidaProdutoCodigo, setSaidaProdutoCodigo] = useState("");
   const [saidaLocalTipo, setSaidaLocalTipo] = useState("Unidade Escolar");
@@ -152,14 +156,16 @@ export function AbaSaidas({
   return (
     <section className="panel">
       <nav className="section-switcher" aria-label="Seções de distribuição">
-        <button
-          className={`button compact ${secaoAtiva === "registrar" ? "primary" : "secondary"}`}
-          type="button"
-          aria-pressed={secaoAtiva === "registrar"}
-          onClick={() => setSecaoAtiva("registrar")}
-        >
-          Registrar distribuição
-        </button>
+        {podeAlterar && (
+          <button
+            className={`button compact ${secaoAtiva === "registrar" ? "primary" : "secondary"}`}
+            type="button"
+            aria-pressed={secaoAtiva === "registrar"}
+            onClick={() => setSecaoAtiva("registrar")}
+          >
+            Registrar distribuição
+          </button>
+        )}
         <button
           className={`button compact ${secaoAtiva === "historico" ? "primary" : "secondary"}`}
           type="button"

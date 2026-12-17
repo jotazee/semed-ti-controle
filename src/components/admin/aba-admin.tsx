@@ -4,10 +4,11 @@ import { Activity, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { CatalogoProdutos } from "@/components/admin/catalogo-produtos";
 import { SolicitacoesAcesso } from "@/components/admin/solicitacoes-acesso";
+import { UsuariosAcessos } from "@/components/admin/usuarios-acessos";
 import type { Notificar, SessaoTI } from "@/lib/controle-ti/sessao";
 import type { ModeloProduto } from "@/types/controle-ti";
 
-type SecaoAdmin = "catalogo" | "solicitacoes";
+type SecaoAdmin = "catalogo" | "solicitacoes" | "usuarios";
 
 type AbaAdminProps = {
   sessao: SessaoTI;
@@ -39,6 +40,14 @@ export function AbaAdmin({ sessao, modelosProduto, setModelosProduto, setMensage
         >
           Solicitações de acesso
         </button>
+        <button
+          className={`button compact ${secaoAtiva === "usuarios" ? "primary" : "secondary"}`}
+          type="button"
+          aria-pressed={secaoAtiva === "usuarios"}
+          onClick={() => setSecaoAtiva("usuarios")}
+        >
+          Usuários e acessos
+        </button>
       </nav>
 
       <Activity mode={secaoAtiva === "catalogo" ? "visible" : "hidden"}>
@@ -51,6 +60,9 @@ export function AbaAdmin({ sessao, modelosProduto, setModelosProduto, setMensage
       </Activity>
       <Activity mode={secaoAtiva === "solicitacoes" ? "visible" : "hidden"}>
         <SolicitacoesAcesso sessao={sessao} setMensagem={setMensagem} setErro={setErro} />
+      </Activity>
+      <Activity mode={secaoAtiva === "usuarios" ? "visible" : "hidden"}>
+        <UsuariosAcessos sessao={sessao} setMensagem={setMensagem} setErro={setErro} />
       </Activity>
     </section>
   );
