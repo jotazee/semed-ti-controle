@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { Fragment, useEffect, useEffectEvent, useState } from "react";
+import { chamarApi } from "@/components/auth/chamar-api";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
 import { areasSistema, niveisAcesso, resumoAcessos } from "@/lib/controle-ti/acessos";
 import { mensagemErro } from "@/lib/controle-ti/erros";
@@ -32,6 +34,8 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
   const [erroLista, setErroLista] = useState("");
   const [salvando, setSalvando] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
+  /** Usuário com a exclusão aguardando confirmação. */
+  const [confirmandoExclusao, setConfirmandoExclusao] = useState<string | null>(null);
 
   async function carregarUsuarios() {
     const client = sessao.client;
@@ -86,6 +90,27 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
     }
   }
 
+  async function excluir(usuario: UsuarioComAcessos) {
+    const client = sessao.client;
+    if (!client) return;
+    setSalvando(usuario.userId);
+    setErro("");
+    try {
+      const { data } = await client.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) throw new Error("Sessão expirada. Entre novamente.");
+      await chamarApi("/api/usuarios/excluir", { userId: usuario.userId }, token);
+      setUsuarios((atuais) => atuais.filter((item) => item.userId !== usuario.userId));
+      setRascunhos((atuais) => semRascunho(atuais, usuario.userId));
+      setMensagem(`${usuario.nome} foi excluído. O histórico do que ele registrou continua com o nome.`);
+    } catch (requestError) {
+      setErro(mensagemErro(requestError, "Não foi possível excluir o usuário."));
+    } finally {
+      setSalvando(null);
+      setConfirmandoExclusao(null);
+    }
+  }
+
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const filtrados = usuarios.filter((usuario) =>
     !termo || `${usuario.nome} ${usuario.matricula}`.toLocaleLowerCase("pt-BR").includes(termo),
@@ -110,7 +135,7 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
       <p className="admin-help">
         Escolha o que cada pessoa pode fazer em cada área. <b>Sem acesso</b>: a aba some do sistema.{" "}
         <b>Só ver</b>: consulta, mas não registra nem edita. <b>Ver e alterar</b>: uso completo.
-        Administradores sempre têm acesso total.
+        Administradores sempre têm acesso total. A lixeira exclui o usuário: ele perde o acesso, mas o histórico continua com o nome dele.
       </p>
       <div className="field usuarios-busca">
         <label htmlFor="buscaUsuarios">Buscar nome ou matrícula</label>
@@ -135,8 +160,10 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
               const ehAdmin = usuario.papel === "admin";
               const acessos = rascunhos[usuario.userId] ?? usuario.acessos;
               const alterado = Boolean(rascunhos[usuario.userId]);
+              const confirmando = confirmandoExclusao === usuario.userId;
               return (
-                <tr key={usuario.userId} className={alterado ? "linha-alterada" : undefined}>
+                <Fragment key={usuario.userId}>
+                <tr className={alterado || confirmando ? "linha-alterada" : undefined}>
                   <td>
                     <strong>{usuario.nome}</strong>
                     <small className="usuario-detalhe">
@@ -163,28 +190,74 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
                     </td>
                   ))}
                   <td>
-                    {alterado && (
+                    {!ehAdmin && (
                       <div className="admin-actions">
+                        {alterado && (
+                          <>
+                            <button
+                              className="button success compact"
+                              type="button"
+                              disabled={salvando !== null}
+                              onClick={() => void salvar(usuario)}
+                            >
+                              {salvando === usuario.userId ? "Salvando..." : "Salvar"}
+                            </button>
+                            <button
+                              className="button secondary compact"
+                              type="button"
+                              disabled={salvando !== null}
+                              onClick={() => setRascunhos((atuais) => semRascunho(atuais, usuario.userId))}
+                            >
+                              Desfazer
+                            </button>
+                          </>
+                        )}
                         <button
-                          className="button success compact"
+                          className="icon-button excluir-usuario"
                           type="button"
                           disabled={salvando !== null}
-                          onClick={() => void salvar(usuario)}
+                          onClick={() => setConfirmandoExclusao(usuario.userId)}
+                          title="Excluir usuário"
+                          aria-label={`Excluir o usuário ${usuario.nome}`}
                         >
-                          {salvando === usuario.userId ? "Salvando..." : "Salvar"}
-                        </button>
-                        <button
-                          className="button secondary compact"
-                          type="button"
-                          disabled={salvando !== null}
-                          onClick={() => setRascunhos((atuais) => semRascunho(atuais, usuario.userId))}
-                        >
-                          Desfazer
+                          <Trash2 size={16} />
                         </button>
                       </div>
                     )}
                   </td>
                 </tr>
+                {confirmando && (
+                  <tr className="linha-confirmar-exclusao">
+                    <td colSpan={areasSistema.length + 2}>
+                      <div className="confirmar-exclusao">
+                        <p>
+                          Excluir <b>{usuario.nome}</b> (matrícula {usuario.matricula})? A conta de login é apagada e a
+                          pessoa perde o acesso. O histórico do que ela registrou continua com o nome dela. Para voltar,
+                          ela precisa se cadastrar de novo.
+                        </p>
+                        <div className="admin-actions">
+                          <button
+                            className="button danger compact"
+                            type="button"
+                            disabled={salvando !== null}
+                            onClick={() => void excluir(usuario)}
+                          >
+                            <Trash2 size={14} />{salvando === usuario.userId ? "Excluindo..." : "Confirmar exclusão"}
+                          </button>
+                          <button
+                            className="button secondary compact"
+                            type="button"
+                            disabled={salvando !== null}
+                            onClick={() => setConfirmandoExclusao(null)}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               );
             })}
           </tbody>

@@ -1,10 +1,18 @@
 /** POST em JSON para as rotas de autenticação; lança Error com a mensagem do servidor. */
-export async function chamarApi(caminho: string, corpo: unknown): Promise<{ mensagem: string }> {
+export async function chamarApi(
+  caminho: string,
+  corpo: unknown,
+  /** Token da sessão, para as rotas que conferem quem está pedindo. */
+  token?: string,
+): Promise<{ mensagem: string }> {
   let resposta: Response;
   try {
     resposta = await fetch(caminho, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify(corpo),
     });
   } catch {

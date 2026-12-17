@@ -33,6 +33,7 @@ O painel inicial resume alertas de estoque baixo e computadores pendentes, com a
 18e. Execute [`supabase/migrations/20261216170000_add_linked_barcodes.sql`](./supabase/migrations/20261216170000_add_linked_barcodes.sql) para permitir **Códigos de barras vinculados** (na janela Editar): o código de fábrica bipado é ligado a um produto já cadastrado com código interno, e a Entrada e a Distribuição passam a encontrar o mesmo produto por qualquer um dos códigos. Esta migração precisa rodar antes de publicar o código, porque o sistema passa a carregar a tabela `codigos_vinculados`.
 18f. Execute [`supabase/migrations/20261216180000_add_maintenance_details.sql`](./supabase/migrations/20261216180000_add_maintenance_details.sql) para a **Manutenção** ganhar número de OS (compartilhado entre escolas e sede, e dado também aos registros antigos), tipo de equipamento, quem entregou e telefone, acessórios recebidos e serviço realizado. Rode antes de publicar o código, porque o registro de entrada passa a gravar essas colunas.
 18g. Execute [`supabase/migrations/20261217120000_add_area_permissions.sql`](./supabase/migrations/20261217120000_add_area_permissions.sql) para o administrador poder restringir cada usuário por área (Estoque, Distribuição e Manutenção: sem acesso, só ver ou ver e alterar). Todos os usuários começam com acesso total. Rode antes de publicar o código, porque o login passa a ler essas colunas.
+18h. Execute [`supabase/migrations/20261217130000_allow_user_deletion.sql`](./supabase/migrations/20261217130000_allow_user_deletion.sql) para o administrador poder excluir usuários. As colunas que guardam quem registrou cada movimento passam a ficar vazias quando a conta é apagada, e o nome continua gravado no registro. A exclusão usa a rota `/api/usuarios/excluir`, que precisa de `SUPABASE_SECRET_KEY` no servidor.
 19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
@@ -79,6 +80,8 @@ O código vale 15 minutos, é aceito uma única vez e é bloqueado após 5 tenta
 ## Permissões por área
 
 Em **Administração → Usuários e acessos**, o administrador escolhe para cada usuário o nível em cada área: **Sem acesso** (a aba some e o banco não entrega os dados dela), **Só ver** (consulta, sem registrar nem editar) ou **Ver e alterar**. Administradores sempre têm acesso total. A regra vale também no banco: as políticas de leitura usam `usuario_ti_nivel_acesso(area)`, e um gatilho em `entradas_cartucho`, `ajustes_cartuchos`, `codigos_vinculados` e `saidas` recusa gravações de quem só pode ver. A mudança vale quando a pessoa abre ou atualiza o sistema.
+
+A lixeira da mesma tela exclui o usuário: a rota `/api/usuarios/excluir` confere que quem pede é administrador e apaga a conta de login com a chave secreta. O acesso em `usuarios_ti` sai junto, e o histórico continua com o nome de quem registrou. Administradores e a própria conta não podem ser excluídos por ali.
 
 ## Recuperação de senha
 

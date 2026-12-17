@@ -55,6 +55,8 @@ Em **Administração → Usuários e acessos**, escolha o que cada pessoa pode f
 
 Mude os seletores e clique em **Salvar** na linha do usuário. A mudança vale quando a pessoa abrir ou atualizar o sistema. Administradores sempre têm acesso total, e usuários novos começam com acesso total até serem restringidos.
 
+Para **excluir** alguém, clique na lixeira da linha e depois em **Confirmar exclusão**. A conta de login é apagada e a pessoa perde o acesso na hora. O histórico do que ela registrou continua mostrando o nome dela. Se ela precisar voltar, faz o cadastro de novo e você aprova. Administradores não podem ser excluídos por essa tela.
+
 ## Modo de demonstração e modo local
 
 Há dois modos sem gravação no Supabase:

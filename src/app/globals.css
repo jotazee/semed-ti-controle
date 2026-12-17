@@ -1003,3 +1003,12 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 :root[data-theme="dark"] .nivel-acesso.nivel-nenhum { border-color: #7a3434; background: #4c1d1d; color: #fca5a5; }
 :root[data-theme="dark"] .badge.acesso-total { background: #1c3550; color: #a9cdf0; }
 .dashboard-columns > :only-child { grid-column: 1 / -1; }
+.icon-button.excluir-usuario { color: #b42318; }
+.icon-button.excluir-usuario:hover:not(:disabled) { border-color: #f1a5a5; background: #fdeeee; }
+.confirmar-exclusao { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 12px 14px; border: 1px solid #f1a5a5; border-radius: 8px; background: #fdeeee; }
+.confirmar-exclusao p { margin: 0; flex: 1 1 420px; color: #7a1414; font-size: 13px; line-height: 1.5; }
+.tabela-acessos tr.linha-confirmar-exclusao td { padding-top: 0; background: var(--surface-alt); white-space: normal; }
+:root[data-theme="dark"] .icon-button.excluir-usuario { color: #fca5a5; }
+:root[data-theme="dark"] .icon-button.excluir-usuario:hover:not(:disabled) { border-color: #7a3434; background: #4c1d1d; }
+:root[data-theme="dark"] .confirmar-exclusao { border-color: #7a3434; background: #4c1d1d; }
+:root[data-theme="dark"] .confirmar-exclusao p { color: #fecaca; }
