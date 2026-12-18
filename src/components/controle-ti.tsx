@@ -84,7 +84,7 @@ export default function ControleTi() {
       setPedidoAssinatura(null);
       setMensagem("Retirada confirmada e comprovante pronto.");
     } catch (saveError) {
-      setErro(mensagemErro(saveError, "Não foi possível salvar a devolução no Supabase."));
+      setErro(mensagemErro(saveError, "Não foi possível salvar a retirada."));
     }
   }
 

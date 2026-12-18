@@ -1,6 +1,6 @@
 import type { AcessosUsuario, AreaSistema, NivelAcesso, UsuarioTI } from "@/types/controle-ti";
 
-export const acessoTotal: AcessosUsuario = {
+const acessoTotal: AcessosUsuario = {
   estoque: "alterar",
   distribuicao: "alterar",
   manutencao: "alterar",

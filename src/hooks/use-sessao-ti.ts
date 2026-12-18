@@ -86,9 +86,14 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
   useEffect(() => {
     if (modo !== "supabase" || !supabase) return;
     let ativo = true;
+    // A renovação do token (a cada hora) e a volta para a aba emitem eventos com um objeto
+    // User novo para a mesma pessoa. Mantém o objeto atual nesses casos para não recarregar
+    // perfil e dados, o que tirava a tela do ar e apagava rascunhos dos formulários.
+    const atualizarUsuario = (novo: User | null) =>
+      setUsuario((atual) => (atual && novo && atual.id === novo.id ? atual : novo));
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!ativo) return;
-      setUsuario(session?.user ?? null);
+      atualizarUsuario(session?.user ?? null);
       if (event === "SIGNED_OUT") {
         setDadosDoUsuario(null);
         setPerfil(null);
@@ -99,7 +104,7 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!ativo) return;
       if (sessionError) setErro("Não foi possível verificar a sessão.");
-      setUsuario(data.session?.user ?? null);
+      atualizarUsuario(data.session?.user ?? null);
       setAutenticacaoPronta(true);
     });
 

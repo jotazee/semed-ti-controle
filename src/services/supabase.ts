@@ -520,41 +520,65 @@ export async function carregarDados(client: SupabaseClient): Promise<ControleDat
     sedeResult,
     vinculosResult,
   ] = await Promise.all([
-    client.from("cartuchos").select("*").order("codigo"),
-    client.from("entradas_cartucho").select("*").order("id", { ascending: false }),
-    client.from("ajustes_cartuchos").select("*").order("data", { ascending: false }),
-    client.from("saidas").select("*").order("data", { ascending: false }),
-    client.from("pcs_escolas").select("*").order("data_entrada", { ascending: false }),
-    client.from("pcs_sede").select("*").order("data_entrada", { ascending: false }),
-    client.from("codigos_vinculados").select("codigo_barras, codigo_produto").order("criado_em"),
+    buscarTodas((de, ate) => client.from("cartuchos").select("*").order("codigo").range(de, ate)),
+    buscarTodas((de, ate) =>
+      client.from("entradas_cartucho").select("*").order("id", { ascending: false }).range(de, ate)),
+    buscarTodas((de, ate) =>
+      client.from("ajustes_cartuchos").select("*")
+        .order("data", { ascending: false }).order("id", { ascending: false }).range(de, ate)),
+    buscarTodas((de, ate) =>
+      client.from("saidas").select("*")
+        .order("data", { ascending: false }).order("id", { ascending: false }).range(de, ate)),
+    buscarTodas((de, ate) =>
+      client.from("pcs_escolas").select("*")
+        .order("data_entrada", { ascending: false }).order("id", { ascending: false }).range(de, ate)),
+    buscarTodas((de, ate) =>
+      client.from("pcs_sede").select("*")
+        .order("data_entrada", { ascending: false }).order("id", { ascending: false }).range(de, ate)),
+    buscarTodas((de, ate) =>
+      client.from("codigos_vinculados").select("codigo_barras, codigo_produto")
+        .order("criado_em").order("codigo_barras").range(de, ate)),
   ]);
 
-  if (cartuchosResult.error) throw cartuchosResult.error;
-  if (entradasResult.error) throw entradasResult.error;
-  if (ajustesResult.error) throw ajustesResult.error;
-  if (saidasResult.error) throw saidasResult.error;
-  if (escolasResult.error) throw escolasResult.error;
-  if (sedeResult.error) throw sedeResult.error;
-  if (vinculosResult.error) throw vinculosResult.error;
-
   const vinculosPorProduto = new Map<string, string[]>();
-  for (const vinculo of vinculosResult.data) {
+  for (const vinculo of vinculosResult) {
     const lista = vinculosPorProduto.get(vinculo.codigo_produto) ?? [];
     lista.push(vinculo.codigo_barras);
     vinculosPorProduto.set(vinculo.codigo_produto, lista);
   }
 
   return {
-    cartuchos: cartuchosResult.data.map((row) => ({
+    cartuchos: cartuchosResult.map((row) => ({
       ...mapCartucho(row),
       codigosVinculados: vinculosPorProduto.get(row.codigo) ?? [],
     })),
-    entradasCartucho: entradasResult.data.map(mapEntradaCartucho),
-    ajustes: ajustesResult.data.map(mapAjusteCartucho),
-    saidas: saidasResult.data.map(mapSaida),
-    pcEscolas: escolasResult.data.map(mapPcEscola),
-    pcSede: sedeResult.data.map(mapPcSede),
+    entradasCartucho: entradasResult.map(mapEntradaCartucho),
+    ajustes: ajustesResult.map(mapAjusteCartucho),
+    saidas: saidasResult.map(mapSaida),
+    pcEscolas: escolasResult.map(mapPcEscola),
+    pcSede: sedeResult.map(mapPcSede),
   };
+}
+
+/** Tamanho de página do Supabase: a API devolve no máximo 1000 linhas por consulta. */
+const tamanhoPagina = 1000;
+
+/**
+ * Busca todas as linhas de uma consulta em páginas. Sem isso, tabelas com mais de 1000
+ * linhas seriam cortadas sem nenhum aviso. A consulta precisa de uma ordem estável
+ * (terminando numa coluna única) para que nenhuma linha se repita ou se perca entre páginas.
+ */
+async function buscarTodas<T>(
+  consulta: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const linhas: T[] = [];
+  for (let de = 0; ; de += tamanhoPagina) {
+    const { data, error } = await consulta(de, de + tamanhoPagina - 1);
+    if (error) throw error;
+    const pagina = data ?? [];
+    linhas.push(...pagina);
+    if (pagina.length < tamanhoPagina) return linhas;
+  }
 }
 
 export async function listarMesesMovimentadosToner(
@@ -574,26 +598,18 @@ export async function carregarRelatorioMovimentacoesToner(
   client: SupabaseClient,
   mes: string,
 ): Promise<RelatorioMovimentacaoToner[]> {
-  const pageSize = 1000;
-  const movimentos: RelatorioMovimentacaoToner[] = [];
-
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await client
-      .rpc("obter_relatorio_movimentacoes_toner_mes", { p_mes: mes })
-      .range(offset, offset + pageSize - 1);
-    if (error) throw error;
-    movimentos.push(...data.map((item) => ({
-      id: item.id,
-      tipo: item.tipo,
-      data: item.data,
-      codigo: item.codigo,
-      modelo: item.modelo,
-      quantidade: item.quantidade,
-      detalhes: item.detalhes,
-      responsavel: item.responsavel,
-    })));
-    if (data.length < pageSize) return movimentos;
-  }
+  const linhas = await buscarTodas((de, ate) =>
+    client.rpc("obter_relatorio_movimentacoes_toner_mes", { p_mes: mes }).range(de, ate));
+  return linhas.map((item) => ({
+    id: item.id,
+    tipo: item.tipo,
+    data: item.data,
+    codigo: item.codigo,
+    modelo: item.modelo,
+    quantidade: item.quantidade,
+    detalhes: item.detalhes,
+    responsavel: item.responsavel,
+  }));
 }
 
 export async function fecharMesMovimentacoesToner(
