@@ -571,6 +571,16 @@ th { background: var(--table-heading); color: var(--heading); font-size: 12px; }
 .kpi-value small { color: var(--muted); font-size: 13px; font-weight: 700; }
 .kpi-sep { margin: 0 4px; color: var(--field-border); font-weight: 400; }
 .kpi-detail { margin: 0; color: var(--muted); font-size: 12px; }
+.distribution-history-list { display: grid; gap: 12px; }
+.distribution-record { border: 1px solid var(--border); border-radius: 9px; padding: 14px; background: var(--surface); }
+.distribution-record-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.distribution-record-header > div { display: grid; gap: 3px; min-width: 0; }
+.distribution-record-header strong { color: var(--heading); font-size: 14px; overflow-wrap: anywhere; }
+.distribution-record-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.distribution-record-fields > div { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 9px 10px; background: var(--surface-alt); }
+.distribution-record-fields dt { margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; }
+.distribution-record-fields dd { margin: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
+.distribution-history-empty { margin: 0; border: 1px dashed var(--border); border-radius: 8px; padding: 24px; color: var(--muted); font-size: 13px; text-align: center; }
 
 .card-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .card-toolbar h3 { margin: 0; color: var(--heading); font-size: 16px; }
@@ -680,6 +690,7 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-columns { grid-template-columns: 1fr; }
+  .distribution-record-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .login-card { grid-template-columns: 1fr; }
@@ -774,6 +785,24 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
     overflow: visible;
     border: 0;
     border-radius: 0;
+  }
+  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record {
+    break-inside: avoid;
+    border-color: #999;
+    padding: 6px;
+  }
+  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields > div {
+    border-color: #999;
+    padding: 4px 5px;
+    background: #fff;
+  }
+  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields dt,
+  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields dd {
+    font-size: 9px;
   }
   body[data-print-target] [data-movement-print] table { font-size: 10px; }
   body[data-print-target] [data-movement-print] th,
