@@ -40,6 +40,8 @@ const secoes: { id: SecaoManutencao; label: string }[] = [
 ];
 
 type AbaManutencaoProps = {
+  /** false: só consulta (some o "Registrar entrada" e os botões de etapa). */
+  podeAlterar: boolean;
   sessao: SessaoTI;
   pcEscolas: PcEscola[];
   pcSede: PcSede[];
@@ -86,8 +88,11 @@ export function AbaManutencao({
   setErro,
   solicitarAssinatura,
   onReimprimir,
+  podeAlterar,
 }: AbaManutencaoProps) {
-  const [secao, setSecao] = useState<SecaoManutencao>("painel");
+  const [secaoEscolhida, setSecao] = useState<SecaoManutencao>("painel");
+  const secao = !podeAlterar && secaoEscolhida === "registrar" ? "painel" : secaoEscolhida;
+  const secoesVisiveis = podeAlterar ? secoes : secoes.filter((item) => item.id !== "registrar");
   const [ocupado, setOcupado] = useState<string | null>(null);
   /** Equipamento cujo reparo está sendo concluído (abre a janela do serviço realizado). */
   const [concluindo, setConcluindo] = useState<Atendimento | null>(null);
@@ -219,7 +224,7 @@ export function AbaManutencao({
   return (
     <section className="panel">
       <nav className="section-switcher" aria-label="Seções da manutenção">
-        {secoes.map((item) => (
+        {secoesVisiveis.map((item) => (
           <button
             key={item.id}
             className={`button compact ${secao === item.id ? "primary" : "secondary"}`}
@@ -234,6 +239,7 @@ export function AbaManutencao({
 
       <Activity mode={secao === "painel" ? "visible" : "hidden"}>
         <PainelManutencao
+          podeAlterar={podeAlterar}
           atendimentos={atendimentos}
           ocupado={ocupado}
           onIniciarReparo={(item) => void iniciarReparo(item)}
@@ -244,15 +250,17 @@ export function AbaManutencao({
         />
       </Activity>
 
-      <Activity mode={secao === "registrar" ? "visible" : "hidden"}>
-        <RegistrarManutencao
-          unidades={unidades}
-          setoresSede={setoresSede}
-          atendimentos={atendimentos}
-          onRegistrar={registrar}
-          onVerPainel={() => setSecao("painel")}
-        />
-      </Activity>
+      {podeAlterar && (
+        <Activity mode={secao === "registrar" ? "visible" : "hidden"}>
+          <RegistrarManutencao
+            unidades={unidades}
+            setoresSede={setoresSede}
+            atendimentos={atendimentos}
+            onRegistrar={registrar}
+            onVerPainel={() => setSecao("painel")}
+          />
+        </Activity>
+      )}
 
       <Activity mode={secao === "historico" ? "visible" : "hidden"}>
         <HistoricoManutencao
@@ -262,7 +270,7 @@ export function AbaManutencao({
         />
       </Activity>
 
-      {concluindo && (
+      {podeAlterar && concluindo && (
         <ModalServicoRealizado
           atendimento={concluindo}
           onFechar={() => setConcluindo(null)}

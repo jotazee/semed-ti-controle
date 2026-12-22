@@ -1,28 +1,21 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "SEMED - Controle do Setor de TI",
   description: "Sistema de controle de cartuchos e computadores da SEMED",
 };
 
+// Aplica o tema salvo antes da primeira pintura, para o modo escuro não piscar em branco ao abrir.
+// A chave precisa ser a mesma de `themeStorageKey` em src/lib/controle-ti/constantes.ts.
+const scriptTema = `try{if(localStorage.getItem("semed_spa_ti_theme")==="dark")document.documentElement.dataset.theme="dark"}catch(e){}`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="pt-BR"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
+    <html lang="pt-BR" className="h-full antialiased" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: scriptTema }} />
+      </head>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );

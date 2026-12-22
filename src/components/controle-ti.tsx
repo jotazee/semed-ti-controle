@@ -4,7 +4,6 @@ import {
   Archive,
   ArrowDownToLine,
   Check,
-  ClipboardList,
   LayoutDashboard,
   ShieldCheck,
   Wrench,
@@ -21,7 +20,6 @@ import { BannerModo, CartaoMigracao } from "@/components/layout/avisos-sistema";
 import { ModalEmailRecuperacao } from "@/components/layout/modal-email-recuperacao";
 import { Topbar } from "@/components/layout/topbar";
 import { AbaManutencao } from "@/components/manutencao/aba-manutencao";
-import { AbaChamados } from "@/components/chamados/aba-chamados";
 import { ModalAssinatura } from "@/components/recibos/modal-assinatura";
 import { ReciboImpressao } from "@/components/recibos/recibo-impressao";
 import { AbaSaidas } from "@/components/saidas/aba-saidas";
@@ -30,6 +28,7 @@ import { useAvisos } from "@/hooks/use-avisos";
 import { useImpressao } from "@/hooks/use-impressao";
 import { useSessaoTI } from "@/hooks/use-sessao-ti";
 import { useTema } from "@/hooks/use-tema";
+import { acessosDoPerfil, podeAlterar, podeVer } from "@/lib/controle-ti/acessos";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import { produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { DadosAssinatura, SolicitarAssinatura } from "@/lib/controle-ti/sessao";
@@ -70,6 +69,7 @@ export default function ControleTi() {
 
   const { modo, usuario, perfil } = sessao;
   const ehAdmin = perfil?.papel === "admin";
+  const acessos = acessosDoPerfil(perfil);
   const podeVisualizarLoginLocal = process.env.NODE_ENV === "development" && modo === "local";
 
   const solicitarAssinatura: SolicitarAssinatura = (resumo, concluir) => {
@@ -84,7 +84,7 @@ export default function ControleTi() {
       setPedidoAssinatura(null);
       setMensagem("Retirada confirmada e comprovante pronto.");
     } catch (saveError) {
-      setErro(mensagemErro(saveError, "Não foi possível salvar a devolução no Supabase."));
+      setErro(mensagemErro(saveError, "Não foi possível salvar a retirada."));
     }
   }
 
@@ -133,18 +133,24 @@ export default function ControleTi() {
     );
   }
 
+  // Cada aba só aparece para quem pode ver a área dela (o admin vê todas).
+  const verEstoque = podeVer(acessos.estoque);
+  const verDistribuicao = podeVer(acessos.distribuicao);
+  const verManutencao = podeVer(acessos.manutencao);
   const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
     { id: "inicio", label: "Início", icon: <LayoutDashboard size={16} /> },
-    { id: "cartuchos", label: "Estoque", icon: <Archive size={16} /> },
-    { id: "saidas", label: "Distribuição", icon: <ArrowDownToLine size={16} /> },
-    { id: "manutencao", label: "Manutenção", icon: <Wrench size={16} /> },
-    { id: "chamados", label: "Chamados", icon: <ClipboardList size={16} /> },
+    ...(verEstoque ? [{ id: "cartuchos" as const, label: "Estoque", icon: <Archive size={16} /> }] : []),
+    ...(verDistribuicao ? [{ id: "saidas" as const, label: "Distribuição", icon: <ArrowDownToLine size={16} /> }] : []),
+    ...(verManutencao ? [{ id: "manutencao" as const, label: "Manutenção", icon: <Wrench size={16} /> }] : []),
     ...(ehAdmin
       ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={16} /> }]
       : []),
   ];
   // As abas ficam montadas (ocultas pelo Activity) para preservar os rascunhos dos formulários.
   const modoAba = (id: TabId) => (aba === id ? "visible" : "hidden");
+  const abrirAba = (id: TabId) => {
+    if (tabs.some((item) => item.id === id)) setAba(id);
+  };
 
   return (
     <div className="app-shell">
@@ -213,53 +219,59 @@ export default function ControleTi() {
         )}
 
         <Activity mode={modoAba("inicio")}>
-          <PainelInicial dados={dados} onAbrirAba={setAba} />
+          <PainelInicial dados={dados} acessos={acessos} onAbrirAba={abrirAba} />
         </Activity>
 
-        <Activity mode={modoAba("cartuchos")}>
-          <AbaEstoque
-            sessao={sessao}
-            dados={dados}
-            modelosProduto={modelosProduto}
-            setDados={setDados}
-            setMensagem={setMensagem}
-            setErro={setErro}
-            onImprimirEtiqueta={imprimirEtiqueta}
-            onImprimirHistorico={imprimirAlvo}
-          />
-        </Activity>
+        {verEstoque && (
+          <Activity mode={modoAba("cartuchos")}>
+            <AbaEstoque
+              podeAlterar={podeAlterar(acessos.estoque)}
+              sessao={sessao}
+              dados={dados}
+              modelosProduto={modelosProduto}
+              setDados={setDados}
+              setMensagem={setMensagem}
+              setErro={setErro}
+              onImprimirEtiqueta={imprimirEtiqueta}
+              onImprimirHistorico={imprimirAlvo}
+            />
+          </Activity>
+        )}
 
-        <Activity mode={modoAba("saidas")}>
-          <AbaSaidas
-            sessao={sessao}
-            cartuchos={produtosAtivos(dados.cartuchos)}
-            saidas={dados.saidas}
-            unidades={unidades}
-            setDados={setDados}
-            setErro={setErro}
-            solicitarAssinatura={solicitarAssinatura}
-            onReimprimir={imprimirRecibo}
-            onImprimirHistorico={() => imprimirAlvo("saidas")}
-          />
-        </Activity>
+        {verDistribuicao && (
+          <Activity mode={modoAba("saidas")}>
+            <AbaSaidas
+              podeAlterar={podeAlterar(acessos.distribuicao)}
+              sessao={sessao}
+              cartuchos={produtosAtivos(dados.cartuchos)}
+              produtosHistorico={dados.cartuchos}
+              saidas={dados.saidas}
+              unidades={unidades}
+              setDados={setDados}
+              setErro={setErro}
+              solicitarAssinatura={solicitarAssinatura}
+              onReimprimir={imprimirRecibo}
+              onImprimirHistorico={() => imprimirAlvo("saidas")}
+            />
+          </Activity>
+        )}
 
-        <Activity mode={modoAba("manutencao")}>
-          <AbaManutencao
-            sessao={sessao}
-            pcEscolas={dados.pcEscolas}
-            pcSede={dados.pcSede}
-            unidades={unidades}
-            setDados={setDados}
-            setMensagem={setMensagem}
-            setErro={setErro}
-            solicitarAssinatura={solicitarAssinatura}
-            onReimprimir={imprimirRecibo}
-          />
-        </Activity>
-
-        <Activity mode={modoAba("chamados")}>
-          <AbaChamados setMensagem={setMensagem} />
-        </Activity>
+        {verManutencao && (
+          <Activity mode={modoAba("manutencao")}>
+            <AbaManutencao
+              podeAlterar={podeAlterar(acessos.manutencao)}
+              sessao={sessao}
+              pcEscolas={dados.pcEscolas}
+              pcSede={dados.pcSede}
+              unidades={unidades}
+              setDados={setDados}
+              setMensagem={setMensagem}
+              setErro={setErro}
+              solicitarAssinatura={solicitarAssinatura}
+              onReimprimir={imprimirRecibo}
+            />
+          </Activity>
+        )}
 
         {ehAdmin && (
           <Activity mode={modoAba("admin")}>

@@ -132,7 +132,7 @@ export function emailInternoDaMatricula(config: ConfiguracaoRecuperacao, matricu
 }
 
 /** j***@dominio.com — usado apenas dentro do próprio e-mail enviado. */
-export function mascararEmail(email: string): string {
+function mascararEmail(email: string): string {
   const [usuario, dominio] = email.split("@");
   return `${usuario.slice(0, 1)}***@${dominio}`;
 }

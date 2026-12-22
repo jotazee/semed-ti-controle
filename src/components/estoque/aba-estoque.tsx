@@ -5,7 +5,7 @@ import { EntradaProduto } from "@/components/estoque/entrada-produto";
 import { HistoricoAjustes, HistoricoEntradas } from "@/components/estoque/historicos-estoque";
 import { Inventario } from "@/components/estoque/inventario";
 import { ResumoEstoque } from "@/components/estoque/resumo-estoque";
-import { criarDescritorHistorico, produtosAtivos } from "@/lib/controle-ti/produtos";
+import { produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { HistoricoMovimentacao, Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { ControleData, ModeloProduto } from "@/types/controle-ti";
 
@@ -18,6 +18,8 @@ const secoesEstoque: { id: SecaoEstoque; label: string }[] = [
 ];
 
 type AbaEstoqueProps = {
+  /** false: só consulta (some a Entrada e os botões de editar). */
+  podeAlterar: boolean;
   sessao: SessaoTI;
   dados: ControleData;
   modelosProduto: ModeloProduto[];
@@ -29,6 +31,7 @@ type AbaEstoqueProps = {
 };
 
 export function AbaEstoque({
+  podeAlterar,
   sessao,
   dados,
   modelosProduto,
@@ -38,14 +41,15 @@ export function AbaEstoque({
   onImprimirEtiqueta,
   onImprimirHistorico,
 }: AbaEstoqueProps) {
-  const [secaoAtiva, setSecaoAtiva] = useState<SecaoEstoque>("entrada");
-  const descreverProdutoHistorico = criarDescritorHistorico(dados.cartuchos);
+  const [secaoEscolhida, setSecaoAtiva] = useState<SecaoEstoque>(podeAlterar ? "entrada" : "inventario");
+  const secoes = podeAlterar ? secoesEstoque : secoesEstoque.filter((secao) => secao.id !== "entrada");
+  const secaoAtiva = !podeAlterar && secaoEscolhida === "entrada" ? "inventario" : secaoEscolhida;
   const ativos = produtosAtivos(dados.cartuchos);
 
   return (
     <section className="panel">
       <nav className="section-switcher" aria-label="Seções do estoque">
-        {secoesEstoque.map((secao) => (
+        {secoes.map((secao) => (
           <button
             key={secao.id}
             className={`button compact ${secaoAtiva === secao.id ? "primary" : "secondary"}`}
@@ -58,20 +62,23 @@ export function AbaEstoque({
         ))}
       </nav>
 
-      <Activity mode={secaoAtiva === "entrada" ? "visible" : "hidden"}>
-        <EntradaProduto
-          sessao={sessao}
-          cartuchos={dados.cartuchos}
-          modelosProduto={modelosProduto}
-          setDados={setDados}
-          setMensagem={setMensagem}
-          setErro={setErro}
-          onImprimirEtiqueta={onImprimirEtiqueta}
-        />
-      </Activity>
+      {podeAlterar && (
+        <Activity mode={secaoAtiva === "entrada" ? "visible" : "hidden"}>
+          <EntradaProduto
+            sessao={sessao}
+            cartuchos={dados.cartuchos}
+            modelosProduto={modelosProduto}
+            setDados={setDados}
+            setMensagem={setMensagem}
+            setErro={setErro}
+            onImprimirEtiqueta={onImprimirEtiqueta}
+          />
+        </Activity>
+      )}
 
       <Activity mode={secaoAtiva === "inventario" ? "visible" : "hidden"}>
         <Inventario
+          podeAlterar={podeAlterar}
           sessao={sessao}
           cartuchos={ativos}
           modelosProduto={modelosProduto}
@@ -84,13 +91,13 @@ export function AbaEstoque({
         <div className="panel">
           <ResumoEstoque dados={dados} />
           <HistoricoEntradas
-            entradas={dados.entradasCartucho}
-            descreverProduto={descreverProdutoHistorico}
+            itens={dados.entradasCartucho}
+            produtos={dados.cartuchos}
             onImprimir={() => onImprimirHistorico("entradas")}
           />
           <HistoricoAjustes
-            ajustes={dados.ajustes}
-            descreverProduto={descreverProdutoHistorico}
+            itens={dados.ajustes}
+            produtos={dados.cartuchos}
             onImprimir={() => onImprimirHistorico("ajustes")}
           />
         </div>

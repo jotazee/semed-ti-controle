@@ -9,13 +9,9 @@ export function descreverProduto(
   return `${tipo}${cor ? ` · ${cor}` : ""} — ${modelo}`;
 }
 
-/** Descreve itens de histórico usando o tipo e a cor atuais do produto, quando ele ainda existe. */
-export function criarDescritorHistorico(cartuchos: Cartucho[]) {
-  const produtosPorCodigo = new Map(cartuchos.map((item) => [item.codigo, item]));
-  return (codigo: string, modelo: string) => {
-    const produto = produtosPorCodigo.get(codigo);
-    return descreverProduto(produto?.tipo ?? "Toner", produto?.cor ?? null, modelo);
-  };
+/** Classe CSS do tipo: "Unidade de fusão" → "unidade-de-fusao". */
+export function classeTipo(tipo: string) {
+  return tipo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, "-");
 }
 
 /** Acha o produto pelo código principal ou por um código de barras vinculado a ele. */

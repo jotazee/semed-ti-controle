@@ -16,6 +16,8 @@ import {
 import type { EtapaPc } from "@/lib/controle-ti/pcs";
 
 type PainelManutencaoProps = {
+  /** false: só consulta (sem "Nova entrada" e sem os botões de etapa). */
+  podeAlterar: boolean;
   atendimentos: Atendimento[];
   /** Chave do atendimento que está sendo gravado, para travar o botão dele. */
   ocupado: string | null;
@@ -34,6 +36,7 @@ const colunas: { etapa: EtapaPc; vazio: string }[] = [
 
 /** Painel da manutenção: uma coluna por etapa, com o botão que leva o equipamento à próxima. */
 export function PainelManutencao({
+  podeAlterar,
   atendimentos,
   ocupado,
   onIniciarReparo,
@@ -51,6 +54,7 @@ export function PainelManutencao({
   );
 
   function acao(item: Atendimento) {
+    if (!podeAlterar) return null;
     const travado = ocupado === item.chave;
     if (item.etapa === "Recebido") {
       return (
@@ -87,9 +91,11 @@ export function PainelManutencao({
               aria-label="Buscar no painel"
             />
           </label>
-          <button className="button primary compact" type="button" onClick={onNovaEntrada}>
-            <Plus size={16} />Nova entrada
-          </button>
+          {podeAlterar && (
+            <button className="button primary compact" type="button" onClick={onNovaEntrada}>
+              <Plus size={16} />Nova entrada
+            </button>
+          )}
         </div>
       </div>
 
