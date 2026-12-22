@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { nivelValido } from "@/lib/controle-ti/acessos";
+import type { DadosEdicaoAtendimento } from "@/lib/controle-ti/manutencao";
+import { statusPc } from "@/lib/controle-ti/pcs";
 import type {
   AcessosUsuario,
   AjusteCartucho,
@@ -134,6 +136,8 @@ type PcEscolaRow = {
   contato: string | null;
   acessorios: string[];
   servico_realizado: string | null;
+  cancelado_em: string | null;
+  motivo_exclusao: string | null;
   defeito: string;
   status: string;
   comprovante: Json | null;
@@ -159,6 +163,8 @@ type PcSedeRow = {
   contato: string | null;
   acessorios: string[];
   servico_realizado: string | null;
+  cancelado_em: string | null;
+  motivo_exclusao: string | null;
   defeito: string;
   status: string;
   comprovante: Json | null;
@@ -232,7 +238,9 @@ type CamposManutencao =
   | "entregue_por_nome"
   | "contato"
   | "acessorios"
-  | "servico_realizado";
+  | "servico_realizado"
+  | "cancelado_em"
+  | "motivo_exclusao";
 type PcEscolaInsert = Omit<
   PcEscolaRow,
   | "registrado_por"
@@ -788,6 +796,92 @@ export async function salvarPcSede(client: SupabaseClient, pc: PcSede): Promise<
   return mapPcSede(data);
 }
 
+export async function editarPcEscola(
+  client: SupabaseClient,
+  id: string,
+  dados: DadosEdicaoAtendimento,
+): Promise<PcEscola> {
+  const { data, error } = await client
+    .from("pcs_escolas")
+    .update({
+      escola: dados.local,
+      patrimonio: dados.patrimonio,
+      defeito: dados.defeito,
+      tipo_equipamento: dados.tipoEquipamento,
+      entregue_por_nome: dados.entreguePorNome || null,
+      contato: dados.contato || null,
+      acessorios: dados.acessorios,
+      servico_realizado: dados.servicoRealizado || null,
+    })
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("O atendimento nao foi encontrado. Atualize os dados e tente novamente.");
+  return mapPcEscola(data);
+}
+
+export async function editarPcSede(
+  client: SupabaseClient,
+  id: string,
+  dados: DadosEdicaoAtendimento,
+): Promise<PcSede> {
+  const { data, error } = await client
+    .from("pcs_sede")
+    .update({
+      setor: dados.local,
+      patrimonio: dados.patrimonio,
+      defeito: dados.defeito,
+      tipo_equipamento: dados.tipoEquipamento,
+      entregue_por_nome: dados.entreguePorNome || null,
+      contato: dados.contato || null,
+      acessorios: dados.acessorios,
+      servico_realizado: dados.servicoRealizado || null,
+    })
+    .eq("id", id)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("O atendimento nao foi encontrado. Atualize os dados e tente novamente.");
+  return mapPcSede(data);
+}
+
+export async function cancelarPcEscola(
+  client: SupabaseClient,
+  id: string,
+  motivo: string,
+  data: string,
+): Promise<PcEscola> {
+  const { data: row, error } = await client
+    .from("pcs_escolas")
+    .update({ status: statusPc.cancelado, cancelado_em: data, motivo_exclusao: motivo })
+    .eq("id", id)
+    .is("cancelado_em", null)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!row) throw new Error("O atendimento nao foi encontrado ou ja foi cancelado.");
+  return mapPcEscola(row);
+}
+
+export async function cancelarPcSede(
+  client: SupabaseClient,
+  id: string,
+  motivo: string,
+  data: string,
+): Promise<PcSede> {
+  const { data: row, error } = await client
+    .from("pcs_sede")
+    .update({ status: statusPc.cancelado, cancelado_em: data, motivo_exclusao: motivo })
+    .eq("id", id)
+    .is("cancelado_em", null)
+    .select("*")
+    .maybeSingle();
+  if (error) throw error;
+  if (!row) throw new Error("O atendimento nao foi encontrado ou ja foi cancelado.");
+  return mapPcSede(row);
+}
+
 export async function iniciarReparoPcEscola(
   client: SupabaseClient,
   pc: PcEscola,
@@ -1146,6 +1240,8 @@ function detalhesDoBanco(row: PcEscolaRow | PcSedeRow): DetalhesManutencao {
     contato: row.contato ?? null,
     acessorios: row.acessorios ?? [],
     servicoRealizado: row.servico_realizado ?? null,
+    canceladoEm: row.cancelado_em ?? null,
+    motivoExclusao: row.motivo_exclusao ?? null,
   };
 }
 

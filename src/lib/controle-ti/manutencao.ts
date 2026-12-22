@@ -17,6 +17,17 @@ export type DadosEntrada = {
   imprimirComprovante: boolean;
 };
 
+export type DadosEdicaoAtendimento = {
+  local: string;
+  patrimonio: string;
+  defeito: string;
+  tipoEquipamento: TipoEquipamento;
+  entreguePorNome: string;
+  contato: string;
+  acessorios: string[];
+  servicoRealizado: string;
+};
+
 /** Um equipamento em manutenção, venha de uma escola ou de um setor da sede. */
 export type Atendimento = {
   chave: string;
@@ -32,9 +43,10 @@ export const rotuloEtapa: Record<EtapaPc, string> = {
   "Em reparo": "Em reparo",
   Concluído: "Pronto para retirada",
   Entregue: "Entregue",
+  Cancelado: "Excluído",
 };
 
-export const etapasManutencao: EtapaPc[] = ["Recebido", "Em reparo", "Concluído", "Entregue"];
+export const etapasManutencao: EtapaPc[] = ["Recebido", "Em reparo", "Concluído", "Entregue", "Cancelado"];
 
 /** Defeitos mais comuns, para registrar com um clique. */
 export const defeitosComuns = [

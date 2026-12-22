@@ -14,6 +14,7 @@ import {
   proximoNumeroOs,
   reciboDeEntrada,
   type Atendimento,
+  type DadosEdicaoAtendimento,
   type DadosEntrada,
   type OrigemAtendimento,
 } from "@/lib/controle-ti/manutencao";
@@ -22,6 +23,10 @@ import type { Notificar, SessaoTI, SetDados, SolicitarAssinatura } from "@/lib/c
 import {
   concluirReparoPcEscola,
   concluirReparoPcSede,
+  cancelarPcEscola,
+  cancelarPcSede,
+  editarPcEscola,
+  editarPcSede,
   iniciarReparoPcEscola,
   iniciarReparoPcSede,
   registrarSaidaPcEscola,
@@ -51,6 +56,7 @@ type AbaManutencaoProps = {
   setErro: Notificar;
   solicitarAssinatura: SolicitarAssinatura;
   onReimprimir: (recibo: Recibo) => void;
+  onImprimirHistorico: () => void;
 };
 
 function autoria(sessao: SessaoTI): RegistroComAutor & RegistroFinalizado {
@@ -88,6 +94,7 @@ export function AbaManutencao({
   setErro,
   solicitarAssinatura,
   onReimprimir,
+  onImprimirHistorico,
   podeAlterar,
 }: AbaManutencaoProps) {
   const [secaoEscolhida, setSecao] = useState<SecaoManutencao>("painel");
@@ -152,6 +159,51 @@ export function AbaManutencao({
     setMensagem(`${os ? `${os} aberta` : "Entrada registrada"}: ${local} — ${base.patrimonio}. O equipamento está no painel, em "Recebido".`);
     if (dados.imprimirComprovante) onReimprimir(reciboDeEntrada(registrado));
     return true;
+  }
+
+  async function editarAtendimento(atendimento: Atendimento, dados: DadosEdicaoAtendimento): Promise<boolean> {
+    if (!podeAlterar || ocupado) return false;
+    setOcupado(atendimento.chave);
+    try {
+      const { pc, origem } = atendimento;
+      const atualizado = sessao.client
+        ? origem === "escola"
+          ? await editarPcEscola(sessao.client, pc.id, dados)
+          : await editarPcSede(sessao.client, pc.id, dados)
+        : origem === "escola"
+          ? { ...pc, escola: dados.local, patrimonio: dados.patrimonio, defeito: dados.defeito, tipoEquipamento: dados.tipoEquipamento, entreguePorNome: dados.entreguePorNome || null, contato: dados.contato || null, acessorios: dados.acessorios, servicoRealizado: dados.servicoRealizado || null } as PcEscola
+          : { ...pc, setor: dados.local, patrimonio: dados.patrimonio, defeito: dados.defeito, tipoEquipamento: dados.tipoEquipamento, entreguePorNome: dados.entreguePorNome || null, contato: dados.contato || null, acessorios: dados.acessorios, servicoRealizado: dados.servicoRealizado || null } as PcSede;
+      substituir(origem, atualizado);
+      setMensagem("Dados do atendimento atualizados.");
+      return true;
+    } catch (error) {
+      setErro(mensagemErro(error, "Nao foi possivel salvar as alteracoes do atendimento."));
+      return false;
+    } finally {
+      setOcupado(null);
+    }
+  }
+
+  async function cancelarAtendimento(atendimento: Atendimento, motivo: string): Promise<boolean> {
+    if (!podeAlterar || ocupado) return false;
+    setOcupado(atendimento.chave);
+    try {
+      const { pc, origem } = atendimento;
+      const data = agora();
+      const atualizado = sessao.client
+        ? origem === "escola"
+          ? await cancelarPcEscola(sessao.client, pc.id, motivo, data)
+          : await cancelarPcSede(sessao.client, pc.id, motivo, data)
+        : { ...pc, status: statusPc.cancelado, canceladoEm: data, motivoExclusao: motivo };
+      substituir(origem, atualizado);
+      setMensagem("Atendimento cancelado e mantido no histórico.");
+      return true;
+    } catch (error) {
+      setErro(mensagemErro(error, "Não foi possível cancelar o atendimento."));
+      return false;
+    } finally {
+      setOcupado(null);
+    }
   }
 
   async function iniciarReparo(atendimento: Atendimento) {
@@ -243,6 +295,8 @@ export function AbaManutencao({
           atendimentos={atendimentos}
           ocupado={ocupado}
           onIniciarReparo={(item) => void iniciarReparo(item)}
+          onEditarAtendimento={editarAtendimento}
+          onCancelarAtendimento={cancelarAtendimento}
           onConcluirReparo={setConcluindo}
           onImprimirEntrada={(item) => onReimprimir(reciboDeEntrada(item))}
           onRegistrarRetirada={registrarRetirada}
@@ -267,6 +321,7 @@ export function AbaManutencao({
           atendimentos={atendimentos}
           onReimprimir={onReimprimir}
           onImprimirEntrada={(item) => onReimprimir(reciboDeEntrada(item))}
+          onImprimirHistorico={onImprimirHistorico}
         />
       </Activity>
 

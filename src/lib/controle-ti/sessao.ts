@@ -31,6 +31,6 @@ export type SolicitarAssinatura = (
   concluir: (dados: DadosAssinatura) => Promise<Recibo>,
 ) => void;
 
-/** Alvos imprimíveis para cada tipo de movimentação do estoque e da distribuição. */
+/** Alvos imprimíveis para os históricos do estoque, distribuição e manutenção. */
 export type HistoricoMovimentacao = "entradas" | "ajustes" | "saidas";
-export type AlvoImpressao = HistoricoMovimentacao | "fechamento-mensal";
+export type AlvoImpressao = HistoricoMovimentacao | "manutencao" | "fechamento-mensal";

@@ -269,6 +269,7 @@ export default function ControleTi() {
               setErro={setErro}
               solicitarAssinatura={solicitarAssinatura}
               onReimprimir={imprimirRecibo}
+              onImprimirHistorico={() => imprimirAlvo("manutencao")}
             />
           </Activity>
         )}

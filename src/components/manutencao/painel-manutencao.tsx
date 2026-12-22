@@ -1,8 +1,9 @@
 "use client";
 
-import { Building2, Clock, Plus, Printer, RotateCcw, School, Search } from "lucide-react";
+import { Building2, Clock, Pencil, Plus, Printer, RotateCcw, School, Search } from "lucide-react";
 import { useState } from "react";
 import { useHoje } from "@/hooks/use-hoje";
+import { ModalEditarAtendimento } from "@/components/manutencao/modal-editar-atendimento";
 import {
   atendimentosDoPatrimonio,
   diasDesde,
@@ -12,6 +13,7 @@ import {
   rotuloEtapa,
   textoDias,
   type Atendimento,
+  type DadosEdicaoAtendimento,
 } from "@/lib/controle-ti/manutencao";
 import type { EtapaPc } from "@/lib/controle-ti/pcs";
 
@@ -22,6 +24,8 @@ type PainelManutencaoProps = {
   /** Chave do atendimento que está sendo gravado, para travar o botão dele. */
   ocupado: string | null;
   onIniciarReparo: (atendimento: Atendimento) => void;
+  onEditarAtendimento: (atendimento: Atendimento, dados: DadosEdicaoAtendimento) => Promise<boolean>;
+  onCancelarAtendimento: (atendimento: Atendimento, motivo: string) => Promise<boolean>;
   onConcluirReparo: (atendimento: Atendimento) => void;
   onRegistrarRetirada: (atendimento: Atendimento) => void;
   onImprimirEntrada: (atendimento: Atendimento) => void;
@@ -40,6 +44,8 @@ export function PainelManutencao({
   atendimentos,
   ocupado,
   onIniciarReparo,
+  onEditarAtendimento,
+  onCancelarAtendimento,
   onConcluirReparo,
   onRegistrarRetirada,
   onImprimirEntrada,
@@ -47,6 +53,7 @@ export function PainelManutencao({
 }: PainelManutencaoProps) {
   const hoje = useHoje();
   const [busca, setBusca] = useState("");
+  const [editando, setEditando] = useState<Atendimento | null>(null);
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const filtrados = atendimentos.filter((item) =>
     !termo || [item.local, item.pc.patrimonio, item.pc.defeito, formatarOs(item.pc.numeroOs), item.pc.tipoEquipamento ?? ""]
@@ -58,20 +65,20 @@ export function PainelManutencao({
     const travado = ocupado === item.chave;
     if (item.etapa === "Recebido") {
       return (
-        <button className="button compact secondary" type="button" onClick={() => onIniciarReparo(item)} disabled={travado}>
+        <button className="button compact primary" type="button" onClick={() => onIniciarReparo(item)} disabled={travado}>
           Iniciar reparo
         </button>
       );
     }
     if (item.etapa === "Em reparo") {
       return (
-        <button className="button compact secondary" type="button" onClick={() => onConcluirReparo(item)} disabled={travado}>
+        <button className="button compact primary" type="button" onClick={() => onConcluirReparo(item)} disabled={travado}>
           Marcar pronto
         </button>
       );
     }
     return (
-      <button className="button compact success" type="button" onClick={() => onRegistrarRetirada(item)} disabled={travado}>
+      <button className="button compact primary" type="button" onClick={() => onRegistrarRetirada(item)} disabled={travado}>
         Registrar retirada
       </button>
     );
@@ -145,6 +152,11 @@ export function PainelManutencao({
                         {item.pc.contato && <p className="kanban-contato">Contato: {item.pc.entreguePorNome ? `${item.pc.entreguePorNome} · ` : ""}{item.pc.contato}</p>}
                         <div className="kanban-card-actions">
                           {acao(item)}
+                          {podeAlterar && (
+                            <button className="button compact secondary" type="button" onClick={() => setEditando(item)} disabled={ocupado === item.chave}>
+                              <Pencil size={14} /> Editar
+                            </button>
+                          )}
                           <button
                             className="icon-button"
                             type="button"
@@ -168,6 +180,15 @@ export function PainelManutencao({
         Equipamentos parados há {diasParaAlerta} dias ou mais na mesma etapa ficam destacados.
         Os entregues ficam no Histórico.
       </p>
+      {editando && (
+        <ModalEditarAtendimento
+          key={editando.chave}
+          atendimento={editando}
+          onFechar={() => setEditando(null)}
+          onSalvar={(dados) => onEditarAtendimento(editando, dados)}
+          onCancelar={(motivo) => onCancelarAtendimento(editando, motivo)}
+        />
+      )}
     </div>
   );
 }

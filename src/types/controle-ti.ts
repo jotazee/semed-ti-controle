@@ -166,6 +166,8 @@ export type DetalhesManutencao = {
   contato?: string | null;
   acessorios?: string[];
   servicoRealizado?: string | null;
+  canceladoEm?: string | null;
+  motivoExclusao?: string | null;
 };
 
 export type PcEscola = RegistroComAutor & RegistroFinalizado & DetalhesManutencao & {

@@ -40,7 +40,7 @@ export function PainelInicial({ dados, acessos, onAbrirAba }: PainelInicialProps
     })),
   ];
   const pendencias = computadores
-    .filter((pc) => pc.etapa !== "Entregue")
+    .filter((pc) => pc.etapa !== "Entregue" && pc.etapa !== "Cancelado")
     .sort((a, b) =>
       (parseDataMovimento(b.dataEntrada)?.getTime() ?? 0) -
       (parseDataMovimento(a.dataEntrada)?.getTime() ?? 0)
