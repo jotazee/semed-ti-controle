@@ -91,6 +91,10 @@ Em **Administração → Usuários e acessos**, o administrador escolhe para cad
 
 A lixeira da mesma tela exclui o usuário: a rota `/api/usuarios/excluir` confere que quem pede é administrador e apaga a conta de login com a chave secreta. O acesso em `usuarios_ti` sai junto, e o histórico continua com o nome de quem registrou. Administradores e a própria conta não podem ser excluídos por ali.
 
+## Proteção contra robôs (Vercel BotID)
+
+As rotas públicas `/api/cadastro/*` e `/api/recuperar-senha/*` usam o [Vercel BotID](https://vercel.com/docs/botid), no modo Basic, que é gratuito. O navegador recebe a checagem por [`src/instrumentation-client.ts`](./src/instrumentation-client.ts), e cada rota chama `bloquearRobo()` ([`src/lib/botid.ts`](./src/lib/botid.ts)), que responde 403 quando o pedido não vem de uma pessoa usando o site. As duas listas precisam andar juntas: uma rota que confere o BotID sem estar em `instrumentation-client.ts` recusa todo mundo em produção. No `next dev` a checagem sempre libera. Em produção, chamadas feitas com `curl` ou fora do site são recusadas.
+
 ## Recuperação de senha
 
 Na tela de login, **Esqueci minha senha** envia um código de 6 números para o e-mail de recuperação vinculado à matrícula. O código vale 15 minutos, é aceito uma única vez e é bloqueado após 5 tentativas erradas; cada matrícula pode pedir no máximo 1 código por minuto e 5 por hora. A resposta é a mesma para matrículas cadastradas ou não.

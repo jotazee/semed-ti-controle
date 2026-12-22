@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { z } from "zod";
+import { bloquearRobo } from "@/lib/botid";
 import {
   REGEX_MATRICULA,
   aguardarTempoMinimo,
@@ -23,6 +24,8 @@ const RESPOSTA_PADRAO = {
 };
 
 export async function POST(request: Request) {
+  const robo = await bloquearRobo();
+  if (robo) return robo;
   const inicio = Date.now();
   const config = lerConfiguracao();
   if (!config) {

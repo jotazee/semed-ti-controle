@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bloquearRobo } from "@/lib/botid";
 import {
   REGEX_MATRICULA,
   SENHA_MAXIMA_BYTES,
@@ -22,6 +23,8 @@ const TEMPO_MINIMO_MS = 500;
 const ERRO_CODIGO = "Código inválido ou expirado. Confira o código ou peça um novo.";
 
 export async function POST(request: Request) {
+  const robo = await bloquearRobo();
+  if (robo) return robo;
   const inicio = Date.now();
   const config = lerConfiguracao();
   if (!config) {

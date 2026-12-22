@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bloquearRobo } from "@/lib/botid";
 import { respostaErroBanco } from "@/lib/cadastro/erros";
 import {
   REGEX_MATRICULA,
@@ -32,6 +33,8 @@ const ERRO_GENERICO = "Não foi possível concluir o cadastro agora. Tente novam
  * depois da aprovação, que a liga a um usuário em usuarios_ti.
  */
 export async function POST(request: Request) {
+  const robo = await bloquearRobo();
+  if (robo) return robo;
   const inicio = Date.now();
   const config = lerConfiguracao();
   if (!config) {

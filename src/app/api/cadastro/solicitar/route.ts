@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bloquearRobo } from "@/lib/botid";
 import { respostaErroBanco } from "@/lib/cadastro/erros";
 import {
   REGEX_MATRICULA,
@@ -17,6 +18,8 @@ const corpoSchema = z.object({
 
 /** Primeira etapa do cadastro: valida os dados e envia o código para o e-mail informado. */
 export async function POST(request: Request) {
+  const robo = await bloquearRobo();
+  if (robo) return robo;
   const config = lerConfiguracao();
   if (!config) {
     return Response.json(
