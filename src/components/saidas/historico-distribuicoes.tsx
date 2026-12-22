@@ -110,7 +110,7 @@ export function HistoricoDistribuicoes({ saidas, produtos, onReimprimir, onImpri
         </div>
 
         <div className="table-wrap tabela-espacada-wrap">
-          <table className="tabela-espacada tabela-cartoes">
+          <table className="tabela-espacada">
             <thead>
               <tr>
                 <th>Produto</th>
@@ -134,20 +134,20 @@ export function HistoricoDistribuicoes({ saidas, produtos, onReimprimir, onImpri
                 const tipo = produto?.tipo ?? "Toner";
                 return (
                   <tr key={saida.id}>
-                    <td className="cartao-titulo">
+                    <td>
                       <ProdutoCelula modelo={saida.modelo} tipo={tipo} cor={produto?.cor ?? null} codigo={saida.codigo} />
                     </td>
-                    <td className="inventario-saldo" data-label="Quantidade"><span className="badge ok">{saida.qtd} un.</span></td>
-                    <td className="wrap-cell cartao-largo" data-label="Destino">
+                    <td className="inventario-saldo"><span className="badge ok">{saida.qtd} un.</span></td>
+                    <td className="wrap-cell">
                       <div className="destino-celula">
                         <strong>{saida.destino}</strong>
                         <small>{saida.localTipo}{saida.impressoraUso ? ` · Impressora: ${saida.impressoraUso}` : ""}</small>
                       </div>
                     </td>
-                    <td data-label="Data e hora">{formatarDataMovimento(saida.data)}</td>
-                    <td data-label="Recebido por">{saida.recebedor || "—"}</td>
-                    <td data-label="Registrado por">{saida.registradoPorNome ?? "Não registrado"}</td>
-                    <td className="no-print cartao-acoes">
+                    <td>{formatarDataMovimento(saida.data)}</td>
+                    <td>{saida.recebedor || "—"}</td>
+                    <td>{saida.registradoPorNome ?? "Não registrado"}</td>
+                    <td className="no-print">
                       <button
                         className="icon-button"
                         type="button"

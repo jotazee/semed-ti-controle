@@ -78,7 +78,7 @@ function CabecalhoHistorico({
 function TabelaEspacada({ cabecalho, children }: { cabecalho: ReactNode; children: ReactNode }) {
   return (
     <div className="table-wrap tabela-espacada-wrap">
-      <table className="tabela-espacada tabela-cartoes">
+      <table className="tabela-espacada">
         <thead><tr>{cabecalho}</tr></thead>
         <tbody>{children}</tbody>
       </table>
@@ -114,11 +114,11 @@ export function HistoricoEntradas({ itens, produtos, onImprimir }: HistoricoProp
           const produto = filtros.produtosPorCodigo.get(item.codigo);
           return (
             <tr key={item.id}>
-              <td className="cartao-titulo"><ProdutoCelula modelo={item.modelo} tipo={produto?.tipo ?? "Toner"} cor={produto?.cor ?? null} codigo={item.codigo} /></td>
-              <td className="inventario-saldo" data-label="Quantidade"><span className="badge ok">+{item.quantidade} un.</span></td>
-              <td data-label="Data e hora">{formatarDataMovimento(item.data)}</td>
-              <td data-label="Recebido por">{item.registradoPorNome ?? item.registradoPorEmail ?? "Não registrado"}</td>
-              <td data-label="Entregue por">{item.nomeEntregador ?? "—"}</td>
+              <td><ProdutoCelula modelo={item.modelo} tipo={produto?.tipo ?? "Toner"} cor={produto?.cor ?? null} codigo={item.codigo} /></td>
+              <td className="inventario-saldo"><span className="badge ok">+{item.quantidade} un.</span></td>
+              <td>{formatarDataMovimento(item.data)}</td>
+              <td>{item.registradoPorNome ?? item.registradoPorEmail ?? "Não registrado"}</td>
+              <td>{item.nomeEntregador ?? "—"}</td>
             </tr>
           );
         })}
@@ -153,15 +153,15 @@ export function HistoricoAjustes({ itens, produtos, onImprimir }: HistoricoProps
               : { classe: "badge neutral", texto: "Sem alteração" };
           return (
             <tr key={item.id}>
-              <td className="cartao-titulo"><ProdutoCelula modelo={item.modelo} tipo={produto?.tipo ?? "Toner"} cor={produto?.cor ?? null} codigo={item.codigo} /></td>
-              <td className="inventario-saldo" data-label="Alteração"><span className={selo.classe}>{selo.texto}</span></td>
-              <td className="saldo-ajuste" data-label="Saldo">{item.estoqueAnterior} → <strong>{item.estoqueNovo} un.</strong></td>
-              <td className="wrap-cell cartao-largo" data-label="Motivo">
+              <td><ProdutoCelula modelo={item.modelo} tipo={produto?.tipo ?? "Toner"} cor={produto?.cor ?? null} codigo={item.codigo} /></td>
+              <td className="inventario-saldo"><span className={selo.classe}>{selo.texto}</span></td>
+              <td className="saldo-ajuste">{item.estoqueAnterior} → <strong>{item.estoqueNovo} un.</strong></td>
+              <td className="wrap-cell">
                 {item.motivo}
                 {item.alteracoes && <small className="adjust-changes">{item.alteracoes}</small>}
               </td>
-              <td data-label="Data e hora">{formatarDataMovimento(item.data)}</td>
-              <td data-label="Responsável">{item.responsavel}</td>
+              <td>{formatarDataMovimento(item.data)}</td>
+              <td>{item.responsavel}</td>
             </tr>
           );
         })}

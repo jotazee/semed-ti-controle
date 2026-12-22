@@ -67,26 +67,26 @@ export function Inventario({ podeAlterar, sessao, cartuchos, modelosProduto, set
         </div>
       </div>
       <TableWrap>
-        <table className="tabela-cartoes">
+        <table>
           <thead><tr><th>Produto</th><th>Saldo</th><th>Última entrada</th>{podeAlterar && <th>Ações</th>}</tr></thead>
           <tbody>
             {cartuchosFiltrados.length === 0 ? (
               <EmptyRow colSpan={podeAlterar ? 4 : 3} text={cartuchos.length === 0 ? "Nenhum produto cadastrado." : "Nenhum produto encontrado."} />
             ) : cartuchosFiltrados.map((item) => (
               <tr key={item.codigo}>
-                <td className="cartao-titulo">
+                <td>
                   <ProdutoCelula modelo={item.modelo} tipo={item.tipo} cor={item.cor} codigo={item.codigo}>
                     {item.codigosVinculados?.map((vinculado) => (
                       <small key={vinculado} className="linked-code" title="Código de barras vinculado">+ {vinculado}</small>
                     ))}
                   </ProdutoCelula>
                 </td>
-                <td className="inventario-saldo" data-label="Saldo">
+                <td className="inventario-saldo">
                   <span className={seloEstoque(item.estoque).classe}>{seloEstoque(item.estoque).texto}</span>
                 </td>
-                <td data-label="Última entrada">{item.ultimaEntrada}</td>
+                <td>{item.ultimaEntrada}</td>
                 {podeAlterar && (
-                  <td className="cartao-acoes">
+                  <td>
                     <button
                       className="button secondary compact"
                       type="button"

@@ -186,7 +186,7 @@ export function HistoricoManutencao({
         </div>
 
         <div className="table-wrap tabela-espacada-wrap">
-          <table className="tabela-espacada manutencao-historico-tabela tabela-cartoes">
+          <table className="tabela-espacada manutencao-historico-tabela">
             <thead>
               <tr>
                 <th className="manutencao-os-col">OS</th>
@@ -217,11 +217,11 @@ export function HistoricoManutencao({
 
                 return (
                   <tr key={item.chave}>
-                    <td className="manutencao-os-col" data-label="OS">
+                    <td className="manutencao-os-col">
                       <strong>{formatarOsCompacta(pc.numeroOs) || "-"}</strong>
                     </td>
 
-                    <td className="wrap-cell cartao-titulo">
+                    <td className="wrap-cell">
                       <div className="destino-celula">
                         <strong>{item.local}</strong>
                         <small className={`origem-tag ${item.origem}`}>
@@ -231,20 +231,20 @@ export function HistoricoManutencao({
                         {item.etapa === "Cancelado" && <small className="badge neutral">Excluído</small>}
                       </div>
                     </td>
-                    <td data-label="Entrada">
+                    <td>
                       <span className="manutencao-data-celula">
                         {dataEntradaDia}
                         {dataEntradaHora && <small>{dataEntradaHora}</small>}
                       </span>
                     </td>
-                    <td data-label="Equipamento">
+                    <td>
                       <div className="manutencao-equipamento-celula">
                         <span><IconeEquipamento size={17} aria-hidden="true" />{tipo}</span>
                         <small>Patrimônio: {pc.patrimonio}</small>
                       </div>
                     </td>
-                    <td className="wrap-cell" data-label="Defeito">{pc.defeito}</td>
-                    <td className="wrap-cell cartao-largo" data-label="Responsáveis">
+                    <td className="wrap-cell">{pc.defeito}</td>
+                    <td className="wrap-cell">
                       <div className="destino-celula">
                         <strong>{primeiroNome(pc.registradoPorNome) || "Não registrado"}</strong>
                         <small>Entrada</small>
@@ -253,13 +253,13 @@ export function HistoricoManutencao({
                         )}
                       </div>
                     </td>
-                    <td className="no-print cartao-rodape">
+                    <td className="no-print">
                       <button className="button secondary compact manutencao-detalhes-botao" type="button" onClick={() => setDetalhesAtendimento(item)}>
                         <Eye size={14} /> Detalhes
                       </button>
                     </td>
 
-                    <td className="no-print manutencao-comprovantes-col cartao-rodape">
+                    <td className="no-print manutencao-comprovantes-col">
                       <div className="table-actions">
                         <button
                           className="icon-button"
