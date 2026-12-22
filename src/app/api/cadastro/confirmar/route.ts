@@ -21,6 +21,8 @@ const corpoSchema = z.object({
 });
 
 const TEMPO_MINIMO_MS = 500;
+/** Bloqueio da conta nova (100 anos); a aprovação do administrador o remove no banco. */
+const BLOQUEIO_ATE_APROVAR = "876000h";
 const ERRO_CODIGO = "Código inválido ou expirado. Confira o código ou peça um novo.";
 const ERRO_GENERICO = "Não foi possível concluir o cadastro agora. Tente novamente.";
 
@@ -80,16 +82,19 @@ export async function POST(request: Request) {
   }
 
   // O Supabase Auth grava a senha com hash (bcrypt); ela nunca é armazenada em texto.
+  // A conta nasce bloqueada: o login só funciona depois que o administrador aprovar.
   const { error: erroConta } = cadastro.user_id_existente
     ? await admin.auth.admin.updateUserById(cadastro.user_id_existente, {
         password: senha,
         email_confirm: true,
+        ban_duration: BLOQUEIO_ATE_APROVAR,
         user_metadata: { nome: cadastro.nome },
       })
     : await admin.auth.admin.createUser({
         email: emailInterno,
         password: senha,
         email_confirm: true,
+        ban_duration: BLOQUEIO_ATE_APROVAR,
         user_metadata: { nome: cadastro.nome },
       });
   if (erroConta) {

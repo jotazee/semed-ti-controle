@@ -104,7 +104,7 @@ export function SolicitacoesAcesso({ sessao, setMensagem, setErro }: Solicitacoe
         </button>
       </div>
       <p className="admin-help">
-        As solicitações chegam depois que a pessoa confirma o e-mail com o código enviado. A senha já foi criada por ela no cadastro: ao aprovar, ela passa a entrar com a matrícula e essa senha. Confira o nome e a matrícula antes de aprovar.
+        As solicitações chegam depois que a pessoa confirma o e-mail com o código enviado. A senha já foi criada por ela no cadastro, mas o login fica bloqueado até você decidir: ao aprovar, ela passa a entrar com a matrícula e essa senha; ao rejeitar, o login continua bloqueado. Confira o nome e a matrícula antes de aprovar.
       </p>
       {erroLista && <p className="admin-error" role="alert">{erroLista}</p>}
       <TableWrap>

@@ -54,7 +54,13 @@ export function LoginPage({
         email: emailInternoDaMatricula(matriculaNormalizada),
         password: senha,
       });
-      if (signInError) setErro("Matrícula ou senha inválidas.");
+      if (signInError) {
+        setErro(
+          signInError.code === "user_banned"
+            ? "Seu acesso ainda não foi liberado. Aguarde a aprovação do administrador."
+            : "Matrícula ou senha inválidas.",
+        );
+      }
     } catch (signInError) {
       setErro(mensagemErro(signInError, "Não foi possível iniciar a sessão."));
     } finally {
