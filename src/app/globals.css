@@ -237,6 +237,9 @@ button, input, select { font: inherit; }
 .dashboard-list li > div { display: grid; gap: 4px; min-width: 0; }
 .dashboard-list li strong { color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
 .dashboard-list li small, .dashboard-empty { color: var(--muted); font-size: 12px; }
+/* Produto sem estoque: faixa vermelha bem clara para chamar atenção na lista. */
+.dashboard-list li.sem-estoque { margin: 4px 0; border: 1px solid #f6caca; border-radius: 8px; padding: 10px 12px; background: #fdeeee; }
+:root[data-theme="dark"] .dashboard-list li.sem-estoque { border-color: #5c2a2a; background: rgba(220, 38, 38, .14); }
 .dashboard-empty { margin: 0 0 16px; }
 .local-mode-banner { display: grid; gap: 4px; margin-bottom: 18px; border: 1px solid #e8c976; border-radius: 8px; padding: 12px 15px; background: #fff7df; color: #725514; font-size: 13px; line-height: 1.45; }
 .local-mode-banner strong { font-size: 14px; }

@@ -115,7 +115,10 @@ export function PainelInicial({ dados, acessos, onAbrirAba }: PainelInicialProps
               <>
                   <ul className="dashboard-list">
                     {estoqueBaixo.slice(0, 8).map((produto) => (
-                      <li key={produto.codigo}>
+                      <li
+                        key={produto.codigo}
+                        className={situacaoEstoque(produto.estoque) === "zerado" ? "sem-estoque" : undefined}
+                      >
                         <div>
                           <strong>{produto.tipo}{produto.cor ? ` · ${produto.cor}` : ""} — {produto.modelo}</strong>
                           <small>Código: {produto.codigo}</small>
