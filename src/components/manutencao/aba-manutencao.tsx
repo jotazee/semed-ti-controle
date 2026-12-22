@@ -177,7 +177,7 @@ export function AbaManutencao({
       setMensagem("Dados do atendimento atualizados.");
       return true;
     } catch (error) {
-      setErro(mensagemErro(error, "Nao foi possivel salvar as alteracoes do atendimento."));
+      setErro(mensagemErro(error, "Não foi possível salvar as alterações do atendimento."));
       return false;
     } finally {
       setOcupado(null);

@@ -817,7 +817,7 @@ export async function editarPcEscola(
     .select("*")
     .maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("O atendimento nao foi encontrado. Atualize os dados e tente novamente.");
+  if (!data) throw new Error("O atendimento não foi encontrado. Atualize os dados e tente novamente.");
   return mapPcEscola(data);
 }
 
@@ -842,7 +842,7 @@ export async function editarPcSede(
     .select("*")
     .maybeSingle();
   if (error) throw error;
-  if (!data) throw new Error("O atendimento nao foi encontrado. Atualize os dados e tente novamente.");
+  if (!data) throw new Error("O atendimento não foi encontrado. Atualize os dados e tente novamente.");
   return mapPcSede(data);
 }
 
@@ -860,7 +860,7 @@ export async function cancelarPcEscola(
     .select("*")
     .maybeSingle();
   if (error) throw error;
-  if (!row) throw new Error("O atendimento nao foi encontrado ou ja foi cancelado.");
+  if (!row) throw new Error("O atendimento não foi encontrado ou já foi cancelado.");
   return mapPcEscola(row);
 }
 
@@ -878,7 +878,7 @@ export async function cancelarPcSede(
     .select("*")
     .maybeSingle();
   if (error) throw error;
-  if (!row) throw new Error("O atendimento nao foi encontrado ou ja foi cancelado.");
+  if (!row) throw new Error("O atendimento não foi encontrado ou já foi cancelado.");
   return mapPcSede(row);
 }
 

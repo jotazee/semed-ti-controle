@@ -193,7 +193,8 @@ export function HistoricoManutencao({
                 <th>Escola / setor</th>
                 <th>Entrada</th>
                 <th>Equipamento</th>
-                <th>Defeito</th>                <th>Responsáveis</th>
+                <th>Defeito</th>
+                <th>Responsáveis</th>
                 <th>Detalhes</th>
                 <th className="no-print manutencao-comprovantes-col">Imprimir</th>
               </tr>
@@ -211,22 +212,8 @@ export function HistoricoManutencao({
                 const { pc } = item;
                 const comprovante = pc.comprovante;
                 const [dataEntradaDia, dataEntradaHora] = formatarDataMovimento(pc.dataEntrada).split(", ");
-                const concluido = item.etapa === "Concluído" || item.etapa === "Entregue";
                 const tipo = pc.tipoEquipamento ?? "Computador";
                 const IconeEquipamento = iconesEquipamento[tipo];
-                const etapas = [
-                  { nome: "Recebido", feita: true, data: pc.dataEntrada },
-                  { nome: "Em reparo", feita: item.etapa !== "Recebido", data: pc.reparoIniciadoEm },
-                  { nome: "Pronto para retirada", feita: concluido, data: pc.reparoConcluidoEm },
-                  { nome: "Entregue", feita: item.etapa === "Entregue", data: pc.finalizadoEm ?? comprovante?.data ?? null },
-                ];
-                const classeEtapa = item.etapa === "Cancelado"
-                  ? "badge neutral"
-                  : item.etapa === "Entregue"
-                  ? "badge ok"
-                  : item.etapa === "Concluído"
-                    ? "badge neutral"
-                    : "badge pending";
 
                 return (
                   <tr key={item.chave}>
@@ -256,7 +243,8 @@ export function HistoricoManutencao({
                         <small>Patrimônio: {pc.patrimonio}</small>
                       </div>
                     </td>
-                    <td className="wrap-cell">{pc.defeito}</td>                    <td className="wrap-cell">
+                    <td className="wrap-cell">{pc.defeito}</td>
+                    <td className="wrap-cell">
                       <div className="destino-celula">
                         <strong>{primeiroNome(pc.registradoPorNome) || "Não registrado"}</strong>
                         <small>Entrada</small>
@@ -278,7 +266,7 @@ export function HistoricoManutencao({
                           type="button"
                           onClick={() => onImprimirEntrada(item)}
                           title="Comprovante de entrada"
-                          aria-label={`Imprimir o comprovante de entrada de ${item.local} â€” ${pc.patrimonio}`}
+                          aria-label={`Imprimir o comprovante de entrada de ${item.local} — ${pc.patrimonio}`}
                         >
                           <FileInput size={16} />
                         </button>
@@ -288,7 +276,7 @@ export function HistoricoManutencao({
                             type="button"
                             onClick={() => onReimprimir(comprovante)}
                             title="Comprovante de retirada"
-                            aria-label={`Reimprimir o comprovante de retirada de ${item.local} â€” ${pc.patrimonio}`}
+                            aria-label={`Reimprimir o comprovante de retirada de ${item.local} — ${pc.patrimonio}`}
                           >
                             <Printer size={16} />
                           </button>

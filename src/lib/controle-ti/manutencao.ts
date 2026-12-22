@@ -120,11 +120,18 @@ function normalizarPatrimonio(valor: string) {
   return valor.trim().toLocaleUpperCase("pt-BR");
 }
 
-/** Atendimentos anteriores do mesmo patrimônio (ignora "S/N" e vazio), do mais novo ao mais antigo. */
+/**
+ * Atendimentos anteriores do mesmo patrimônio (ignora "S/N" e vazio), do mais novo ao mais antigo.
+ * Os cancelados não contam: foram registros desfeitos, não visitas.
+ */
 export function atendimentosDoPatrimonio(atendimentos: Atendimento[], patrimonio: string, excluirChave?: string): Atendimento[] {
   const alvo = normalizarPatrimonio(patrimonio);
   if (!alvo || alvo === "S/N") return [];
-  return atendimentos.filter((item) => item.chave !== excluirChave && normalizarPatrimonio(item.pc.patrimonio) === alvo);
+  return atendimentos.filter((item) =>
+    item.chave !== excluirChave &&
+    item.etapa !== "Cancelado" &&
+    normalizarPatrimonio(item.pc.patrimonio) === alvo,
+  );
 }
 
 function linhasDoAtendimento(atendimento: Atendimento): string[] {
