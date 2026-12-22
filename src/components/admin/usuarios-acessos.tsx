@@ -143,7 +143,7 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
       </div>
       {erroLista && <p className="admin-error" role="alert">{erroLista}</p>}
       <TableWrap>
-        <table className="tabela-acessos">
+        <table className="tabela-acessos tabela-cartoes">
           <thead>
             <tr>
               <th>Usuário</th>
@@ -164,7 +164,7 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
               return (
                 <Fragment key={usuario.userId}>
                 <tr className={alterado || confirmando ? "linha-alterada" : undefined}>
-                  <td>
+                  <td className="cartao-titulo">
                     <strong>{usuario.nome}</strong>
                     <small className="usuario-detalhe">
                       Matrícula {usuario.matricula}
@@ -177,7 +177,7 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
                       <span className="badge acesso-total">Acesso total</span>
                     </td>
                   ) : areasSistema.map((area) => (
-                    <td key={area.id}>
+                    <td key={area.id} data-label={area.rotulo}>
                       <select
                         className={`nivel-acesso nivel-${acessos[area.id]}`}
                         value={acessos[area.id]}
@@ -189,7 +189,7 @@ export function UsuariosAcessos({ sessao, setMensagem, setErro }: UsuariosAcesso
                       </select>
                     </td>
                   ))}
-                  <td>
+                  <td className="cartao-acoes">
                     {!ehAdmin && (
                       <div className="admin-actions">
                         {alterado && (

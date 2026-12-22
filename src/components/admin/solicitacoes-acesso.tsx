@@ -108,7 +108,7 @@ export function SolicitacoesAcesso({ sessao, setMensagem, setErro }: Solicitacoe
       </p>
       {erroLista && <p className="admin-error" role="alert">{erroLista}</p>}
       <TableWrap>
-        <table>
+        <table className="tabela-cartoes">
           <thead>
             <tr><th>Nome</th><th>Matrícula</th><th>E-mail</th><th>Solicitada em</th><th>Ações</th></tr>
           </thead>
@@ -120,11 +120,11 @@ export function SolicitacoesAcesso({ sessao, setMensagem, setErro }: Solicitacoe
             ) : solicitacoes.map((solicitacao) => {
               return (
                 <tr key={solicitacao.id}>
-                  <td>{solicitacao.nome}</td>
-                  <td>{solicitacao.matricula}</td>
-                  <td>{solicitacao.email ?? "Não informado"}</td>
-                  <td>{new Date(solicitacao.criadaEm).toLocaleString("pt-BR")}</td>
-                  <td>
+                  <td className="cartao-titulo"><strong>{solicitacao.nome}</strong></td>
+                  <td data-label="Matrícula">{solicitacao.matricula}</td>
+                  <td className="cartao-largo" data-label="E-mail">{solicitacao.email ?? "Não informado"}</td>
+                  <td data-label="Solicitada em">{new Date(solicitacao.criadaEm).toLocaleString("pt-BR")}</td>
+                  <td className="cartao-acoes">
                     <div className="admin-actions">
                       <button
                         className="button success compact"
