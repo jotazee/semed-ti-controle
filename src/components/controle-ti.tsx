@@ -137,13 +137,13 @@ export default function ControleTi() {
   const verEstoque = podeVer(acessos.estoque);
   const verDistribuicao = podeVer(acessos.distribuicao);
   const verManutencao = podeVer(acessos.manutencao);
-  const tabs: { id: TabId; label: string; icon: ReactNode }[] = [
+  const tabs: { id: TabId; label: string; curto?: string; icon: ReactNode }[] = [
     { id: "inicio", label: "Início", icon: <LayoutDashboard size={16} /> },
     ...(verEstoque ? [{ id: "cartuchos" as const, label: "Estoque", icon: <Archive size={16} /> }] : []),
     ...(verDistribuicao ? [{ id: "saidas" as const, label: "Distribuição", icon: <ArrowDownToLine size={16} /> }] : []),
     ...(verManutencao ? [{ id: "manutencao" as const, label: "Manutenção", icon: <Wrench size={16} /> }] : []),
     ...(ehAdmin
-      ? [{ id: "admin" as const, label: "Administração", icon: <ShieldCheck size={16} /> }]
+      ? [{ id: "admin" as const, label: "Administração", curto: "Admin", icon: <ShieldCheck size={16} /> }]
       : []),
   ];
   // As abas ficam montadas (ocultas pelo Activity) para preservar os rascunhos dos formulários.
@@ -170,10 +170,13 @@ export default function ControleTi() {
               type="button"
               className={aba === item.id ? "tab active" : "tab"}
               aria-current={aba === item.id ? "page" : undefined}
+              aria-label={item.label}
               onClick={() => setAba(item.id)}
             >
               {item.icon}
-              {item.label}
+              {/* No celular as abas vão para o rodapé, onde só cabe o nome curto. */}
+              <span className={item.curto ? "tab-rotulo-longo" : undefined}>{item.label}</span>
+              {item.curto && <span className="tab-rotulo-curto" aria-hidden="true">{item.curto}</span>}
             </button>
           ))}
         </nav>
