@@ -3,9 +3,10 @@
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 import { EditarProduto } from "@/components/estoque/editar-produto";
+import { ProdutoCelula } from "@/components/ui/produto-celula";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
 import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
-import { classeTipo, seloEstoque } from "@/lib/controle-ti/produtos";
+import { seloEstoque } from "@/lib/controle-ti/produtos";
 import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { Cartucho, ModeloProduto } from "@/types/controle-ti";
 
@@ -74,24 +75,11 @@ export function Inventario({ podeAlterar, sessao, cartuchos, modelosProduto, set
             ) : cartuchosFiltrados.map((item) => (
               <tr key={item.codigo}>
                 <td>
-                  <div className="produto-celula">
-                    <strong className="produto-modelo">{item.modelo}</strong>
-                    <div className="produto-etiquetas">
-                      <span className={`tipo-tag tipo-${classeTipo(item.tipo)}`}>{item.tipo}</span>
-                      {item.cor && (
-                        <span className="cor-tag">
-                          <span className={`cor-bolinha cor-${item.cor.toLocaleLowerCase("pt-BR")}`} aria-hidden="true" />
-                          {item.cor}
-                        </span>
-                      )}
-                    </div>
-                    <span className="produto-codigo">
-                      {item.codigo}
-                      {item.codigosVinculados?.map((vinculado) => (
-                        <small key={vinculado} className="linked-code" title="Código de barras vinculado">+ {vinculado}</small>
-                      ))}
-                    </span>
-                  </div>
+                  <ProdutoCelula modelo={item.modelo} tipo={item.tipo} cor={item.cor} codigo={item.codigo}>
+                    {item.codigosVinculados?.map((vinculado) => (
+                      <small key={vinculado} className="linked-code" title="Código de barras vinculado">+ {vinculado}</small>
+                    ))}
+                  </ProdutoCelula>
                 </td>
                 <td className="inventario-saldo">
                   <span className={seloEstoque(item.estoque).classe}>{seloEstoque(item.estoque).texto}</span>

@@ -2,9 +2,9 @@
 
 import { Boxes, Building2, Package, Printer } from "lucide-react";
 import { useState } from "react";
+import { ProdutoCelula } from "@/components/ui/produto-celula";
 import { tiposSuprimento } from "@/lib/controle-ti/constantes";
 import { formatarDataMovimento } from "@/lib/controle-ti/datas";
-import { classeTipo } from "@/lib/controle-ti/produtos";
 import type { Cartucho, Recibo, SaidaCartucho } from "@/types/controle-ti";
 
 type HistoricoDistribuicoesProps = {
@@ -135,19 +135,7 @@ export function HistoricoDistribuicoes({ saidas, produtos, onReimprimir, onImpri
                 return (
                   <tr key={saida.id}>
                     <td>
-                      <div className="produto-celula">
-                        <strong className="produto-modelo">{saida.modelo}</strong>
-                        <div className="produto-etiquetas">
-                          <span className={`tipo-tag tipo-${classeTipo(tipo)}`}>{tipo}</span>
-                          {produto?.cor && (
-                            <span className="cor-tag">
-                              <span className={`cor-bolinha cor-${produto.cor.toLocaleLowerCase("pt-BR")}`} aria-hidden="true" />
-                              {produto.cor}
-                            </span>
-                          )}
-                        </div>
-                        <span className="produto-codigo">{saida.codigo}</span>
-                      </div>
+                      <ProdutoCelula modelo={saida.modelo} tipo={tipo} cor={produto?.cor ?? null} codigo={saida.codigo} />
                     </td>
                     <td className="inventario-saldo"><span className="badge ok">{saida.qtd} un.</span></td>
                     <td className="wrap-cell">

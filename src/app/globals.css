@@ -575,11 +575,16 @@ table.tabela-espacada { border-collapse: separate; border-spacing: 0 10px; margi
 .tabela-espacada td { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface); }
 .tabela-espacada td:first-child { border-left: 1px solid var(--border); border-radius: 9px 0 0 9px; }
 .tabela-espacada td:last-child { border-right: 1px solid var(--border); border-radius: 0 9px 9px 0; }
+.tabela-espacada tr:last-child td { border-bottom: 1px solid var(--border); }
 .tabela-espacada tbody tr:hover td { background: var(--surface-alt); }
 .tabela-espacada td.empty-row { border: 1px dashed var(--border); border-radius: 9px; }
 .destino-celula { display: grid; gap: 3px; }
 .destino-celula strong { color: var(--heading); }
 .destino-celula small { color: var(--muted); font-size: 12px; }
+.history-filters { grid-template-columns: minmax(190px, 1.6fr) minmax(125px, 1fr); width: min(440px, 100%); }
+.badge.neutral { border: 1px solid var(--border); background: var(--surface-alt); color: var(--muted); }
+.saldo-ajuste { color: var(--muted); }
+.saldo-ajuste strong { color: var(--heading); }
 
 .search-field {
   display: flex;

@@ -5,7 +5,7 @@ import { EntradaProduto } from "@/components/estoque/entrada-produto";
 import { HistoricoAjustes, HistoricoEntradas } from "@/components/estoque/historicos-estoque";
 import { Inventario } from "@/components/estoque/inventario";
 import { ResumoEstoque } from "@/components/estoque/resumo-estoque";
-import { criarDescritorHistorico, produtosAtivos } from "@/lib/controle-ti/produtos";
+import { produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { HistoricoMovimentacao, Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { ControleData, ModeloProduto } from "@/types/controle-ti";
 
@@ -44,7 +44,6 @@ export function AbaEstoque({
   const [secaoEscolhida, setSecaoAtiva] = useState<SecaoEstoque>(podeAlterar ? "entrada" : "inventario");
   const secoes = podeAlterar ? secoesEstoque : secoesEstoque.filter((secao) => secao.id !== "entrada");
   const secaoAtiva = !podeAlterar && secaoEscolhida === "entrada" ? "inventario" : secaoEscolhida;
-  const descreverProdutoHistorico = criarDescritorHistorico(dados.cartuchos);
   const ativos = produtosAtivos(dados.cartuchos);
 
   return (
@@ -92,13 +91,13 @@ export function AbaEstoque({
         <div className="panel">
           <ResumoEstoque dados={dados} />
           <HistoricoEntradas
-            entradas={dados.entradasCartucho}
-            descreverProduto={descreverProdutoHistorico}
+            itens={dados.entradasCartucho}
+            produtos={dados.cartuchos}
             onImprimir={() => onImprimirHistorico("entradas")}
           />
           <HistoricoAjustes
-            ajustes={dados.ajustes}
-            descreverProduto={descreverProdutoHistorico}
+            itens={dados.ajustes}
+            produtos={dados.cartuchos}
             onImprimir={() => onImprimirHistorico("ajustes")}
           />
         </div>
