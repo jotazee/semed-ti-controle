@@ -9,6 +9,11 @@ export function descreverProduto(
   return `${tipo}${cor ? ` · ${cor}` : ""} — ${modelo}`;
 }
 
+/** Classe CSS do tipo: "Unidade de fusão" → "unidade-de-fusao". */
+export function classeTipo(tipo: string) {
+  return tipo.normalize("NFD").replace(/[̀-ͯ]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, "-");
+}
+
 /** Descreve itens de histórico usando o tipo e a cor atuais do produto, quando ele ainda existe. */
 export function criarDescritorHistorico(cartuchos: Cartucho[]) {
   const produtosPorCodigo = new Map(cartuchos.map((item) => [item.codigo, item]));

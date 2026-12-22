@@ -244,6 +244,7 @@ export default function ControleTi() {
               podeAlterar={podeAlterar(acessos.distribuicao)}
               sessao={sessao}
               cartuchos={produtosAtivos(dados.cartuchos)}
+              produtosHistorico={dados.cartuchos}
               saidas={dados.saidas}
               unidades={unidades}
               setDados={setDados}

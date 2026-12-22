@@ -1,9 +1,10 @@
 "use client";
 
-import { Boxes, Building2, Package, PenLine, Printer } from "lucide-react";
+import { PenLine } from "lucide-react";
 import { Activity, useState } from "react";
-import { agora, formatarDataMovimento } from "@/lib/controle-ti/datas";
-import { criarDescritorHistorico, descreverProduto, encontrarProduto } from "@/lib/controle-ti/produtos";
+import { HistoricoDistribuicoes } from "@/components/saidas/historico-distribuicoes";
+import { agora } from "@/lib/controle-ti/datas";
+import { descreverProduto, encontrarProduto } from "@/lib/controle-ti/produtos";
 import type {
   Notificar,
   SessaoTI,
@@ -20,6 +21,8 @@ type AbaSaidasProps = {
   podeAlterar: boolean;
   sessao: SessaoTI;
   cartuchos: Cartucho[];
+  /** Todos os produtos, inclusive os excluídos, para o histórico. */
+  produtosHistorico: Cartucho[];
   saidas: SaidaCartucho[];
   unidades: string[];
   setDados: SetDados;
@@ -33,6 +36,7 @@ export function AbaSaidas({
   podeAlterar,
   sessao,
   cartuchos,
+  produtosHistorico,
   saidas,
   unidades,
   setDados,
@@ -49,40 +53,7 @@ export function AbaSaidas({
   const [saidaDestino, setSaidaDestino] = useState("");
   const [saidaQtd, setSaidaQtd] = useState(1);
 
-  const descreverProdutoHistorico = criarDescritorHistorico(cartuchos);
   const destinoEscolar = saidaLocalTipo === "Unidade Escolar";
-  const totalUnidadesDistribuidas = saidas.reduce((total, saida) => total + saida.qtd, 0);
-  const totalDestinosAtendidos = new Set(
-    saidas.map((saida) => `${saida.localTipo}:${saida.destino}`),
-  ).size;
-  const totalProdutosDistribuidos = new Set(saidas.map((saida) => saida.codigo)).size;
-
-  const indicadores = [
-    {
-      icone: <Boxes size={22} />,
-      rotulo: "Distribuições registradas",
-      valor: saidas.length,
-      detalhe: "Total de entregas no histórico",
-    },
-    {
-      icone: <Package size={22} />,
-      rotulo: "Itens distribuídos",
-      valor: totalUnidadesDistribuidas,
-      detalhe: "Unidades entregues no total",
-    },
-    {
-      icone: <Building2 size={22} />,
-      rotulo: "Destinos atendidos",
-      valor: totalDestinosAtendidos,
-      detalhe: "Unidades escolares e setores",
-    },
-    {
-      icone: <Printer size={22} />,
-      rotulo: "Produtos distribuídos",
-      valor: totalProdutosDistribuidos,
-      detalhe: "Códigos de produto diferentes",
-    },
-  ];
 
   function buscarCartucho(codigo: string) {
     setSaidaCodigo(codigo);
@@ -278,60 +249,12 @@ export function AbaSaidas({
       </Activity>
 
       <Activity mode={secaoAtiva === "historico" ? "visible" : "hidden"}>
-        <div className="kpi-grid">
-          {indicadores.map((indicador) => (
-            <div className="card kpi-card" key={indicador.rotulo}>
-              <div className="kpi-icon" aria-hidden="true">{indicador.icone}</div>
-              <div>
-                <p className="kpi-label">{indicador.rotulo}</p>
-                <p className="kpi-value">{indicador.valor}</p>
-                <p className="kpi-detail">{indicador.detalhe}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="card movement-history-card" data-movement-print="saidas">
-          <div className="card-heading">
-            <div><span className="eyebrow">Histórico</span><h2>Histórico de distribuições</h2></div>
-            <button className="button secondary compact movement-print-button" type="button" onClick={onImprimirHistorico}>
-              <Printer size={16} /> Imprimir histórico
-            </button>
-          </div>
-          {saidas.length === 0 ? (
-            <p className="distribution-history-empty">Nenhuma distribuição registrada.</p>
-          ) : (
-            <div className="distribution-history-list">
-              {saidas.map((saida) => (
-                <article className="distribution-record" key={saida.id}>
-                  <div className="distribution-record-header">
-                    <div>
-                      <span className="eyebrow">Produto distribuído</span>
-                      <strong>{descreverProdutoHistorico(saida.codigo, saida.modelo)}</strong>
-                    </div>
-                    <button
-                      className="icon-button no-print"
-                      type="button"
-                      onClick={() => onReimprimir(saida.recibo)}
-                      title="Reimprimir comprovante"
-                      aria-label={`Reimprimir comprovante para ${saida.destino}`}
-                    >
-                      <Printer size={16} />
-                    </button>
-                  </div>
-                  <dl className="distribution-record-fields">
-                    <div><dt>Data e hora</dt><dd>{formatarDataMovimento(saida.data)}</dd></div>
-                    <div><dt>Local</dt><dd>{saida.localTipo}</dd></div>
-                    <div><dt>Unidade / Setor</dt><dd>{saida.destino}</dd></div>
-                    <div><dt>Impressora</dt><dd>{saida.impressoraUso || "—"}</dd></div>
-                    <div><dt>Quantidade</dt><dd>{saida.qtd} un.</dd></div>
-                    <div><dt>Recebido por</dt><dd>{saida.recebedor || "—"}</dd></div>
-                    <div><dt>Registrado por</dt><dd>{saida.registradoPorNome ?? "Não registrado"}</dd></div>
-                  </dl>
-                </article>
-              ))}
-            </div>
-          )}
-        </div>
+        <HistoricoDistribuicoes
+          saidas={saidas}
+          produtos={produtosHistorico}
+          onReimprimir={onReimprimir}
+          onImprimirHistorico={onImprimirHistorico}
+        />
       </Activity>
     </section>
   );

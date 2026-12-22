@@ -5,7 +5,7 @@ import { useState } from "react";
 import { EditarProduto } from "@/components/estoque/editar-produto";
 import { EmptyRow, TableWrap } from "@/components/ui/tabela";
 import { coresProduto, tiposSuprimento } from "@/lib/controle-ti/constantes";
-import { seloEstoque } from "@/lib/controle-ti/produtos";
+import { classeTipo, seloEstoque } from "@/lib/controle-ti/produtos";
 import type { Notificar, SessaoTI, SetDados } from "@/lib/controle-ti/sessao";
 import type { Cartucho, ModeloProduto } from "@/types/controle-ti";
 
@@ -18,11 +18,6 @@ type InventarioProps = {
   setDados: SetDados;
   setMensagem: Notificar;
 };
-
-/** Classe CSS do tipo: "Unidade de fusão" → "unidade-de-fusao". */
-function classeTipo(tipo: string) {
-  return tipo.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, "-");
-}
 
 export function Inventario({ podeAlterar, sessao, cartuchos, modelosProduto, setDados, setMensagem }: InventarioProps) {
   const [editando, setEditando] = useState<string | null>(null);

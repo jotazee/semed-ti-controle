@@ -566,16 +566,20 @@ th { background: var(--table-heading); color: var(--heading); font-size: 12px; }
 .kpi-value small { color: var(--muted); font-size: 13px; font-weight: 700; }
 .kpi-sep { margin: 0 4px; color: var(--field-border); font-weight: 400; }
 .kpi-detail { margin: 0; color: var(--muted); font-size: 12px; }
-.distribution-history-list { display: grid; gap: 12px; }
-.distribution-record { border: 1px solid var(--border); border-radius: 9px; padding: 14px; background: var(--surface); }
-.distribution-record-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-.distribution-record-header > div { display: grid; gap: 3px; min-width: 0; }
-.distribution-record-header strong { color: var(--heading); font-size: 14px; overflow-wrap: anywhere; }
-.distribution-record-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; }
-.distribution-record-fields > div { min-width: 0; border: 1px solid var(--border); border-radius: 7px; padding: 9px 10px; background: var(--surface-alt); }
-.distribution-record-fields dt { margin-bottom: 4px; color: var(--muted); font-size: 11px; font-weight: 700; }
-.distribution-record-fields dd { margin: 0; color: var(--text); font-size: 13px; overflow-wrap: anywhere; }
-.distribution-history-empty { margin: 0; border: 1px dashed var(--border); border-radius: 8px; padding: 24px; color: var(--muted); font-size: 13px; text-align: center; }
+/* Tabela com espaço entre as linhas (histórico de distribuições): cada linha vira um cartão. */
+.tabela-espacada-wrap { border: 0; border-radius: 0; }
+table.tabela-espacada { border-collapse: separate; border-spacing: 0 10px; margin-top: -10px; }
+.tabela-espacada th { border-bottom: 0; }
+.tabela-espacada th:first-child { border-radius: 7px 0 0 7px; }
+.tabela-espacada th:last-child { border-radius: 0 7px 7px 0; }
+.tabela-espacada td { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: var(--surface); }
+.tabela-espacada td:first-child { border-left: 1px solid var(--border); border-radius: 9px 0 0 9px; }
+.tabela-espacada td:last-child { border-right: 1px solid var(--border); border-radius: 0 9px 9px 0; }
+.tabela-espacada tbody tr:hover td { background: var(--surface-alt); }
+.tabela-espacada td.empty-row { border: 1px dashed var(--border); border-radius: 9px; }
+.destino-celula { display: grid; gap: 3px; }
+.destino-celula strong { color: var(--heading); }
+.destino-celula small { color: var(--muted); font-size: 12px; }
 
 .search-field {
   display: flex;
@@ -651,7 +655,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
   .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dashboard-columns { grid-template-columns: 1fr; }
-  .distribution-record-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
   .login-card { grid-template-columns: 1fr; }
@@ -744,24 +747,14 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
     border: 0;
     border-radius: 0;
   }
-  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record {
-    break-inside: avoid;
-    border-color: #999;
-    padding: 6px;
-  }
-  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 4px;
-  }
-  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields > div {
-    border-color: #999;
-    padding: 4px 5px;
-    background: #fff;
-  }
-  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields dt,
-  body[data-print-target="saidas"] [data-movement-print="saidas"] .distribution-record-fields dd {
-    font-size: 9px;
-  }
+  body[data-print-target] [data-movement-print] table.tabela-espacada { border-collapse: collapse; border-spacing: 0; margin-top: 0; }
+  body[data-print-target] [data-movement-print] .tabela-espacada th,
+  body[data-print-target] [data-movement-print] .tabela-espacada td { border-radius: 0 !important; background: #fff; }
+  body[data-print-target] [data-movement-print] .produto-modelo { font-size: 11px; }
+  body[data-print-target] [data-movement-print] .destino-celula small { font-size: 9px; }
+  body[data-print-target] [data-movement-print] .inventario-saldo .badge { padding: 0; background: none; font-size: 10px; }
+  body[data-print-target] [data-movement-print] .tipo-tag,
+  body[data-print-target] [data-movement-print] .cor-tag { padding: 0; border: 0; background: none; font-size: 9px; }
   body[data-print-target] [data-movement-print] table { font-size: 10px; }
   body[data-print-target] [data-movement-print] th,
   body[data-print-target] [data-movement-print] td {
