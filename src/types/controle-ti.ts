@@ -77,7 +77,19 @@ export type UsuarioComAcessos = {
   nome: string;
   matricula: string;
   papel: "admin" | "operador";
+  /** Falso quando o administrador suspendeu o acesso. */
+  ativo: boolean;
   acessos: AcessosUsuario;
+};
+
+/** Uma linha do registro de atividades da Administração. */
+export type AtividadeTI = {
+  id: number;
+  criadoEm: string;
+  autorNome: string;
+  acao: string;
+  alvo: string;
+  detalhes: string;
 };
 
 export type SolicitacaoAcessoTI = {

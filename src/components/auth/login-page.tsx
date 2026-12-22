@@ -7,6 +7,7 @@ import type { FormEvent } from "react";
 import { CadastroUsuario } from "@/components/auth/cadastro-usuario";
 import { RecuperarSenha } from "@/components/auth/recuperar-senha";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { marcarEntrada } from "@/hooks/use-saida-por-inatividade";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import type { ModoOperacao, Notificar } from "@/lib/controle-ti/sessao";
 import { emailInternoDaMatricula, supabase } from "@/services/supabase";
@@ -15,6 +16,8 @@ type LoginPageProps = {
   modo: ModoOperacao;
   erro: string;
   setErro: Notificar;
+  /** Aviso fixo acima do formulário (por exemplo, sessão encerrada por inatividade). */
+  aviso?: string;
   temaEscuro: boolean;
   onAlternarTema: () => void;
   /** Só no modo local: volta da prévia do login para o sistema. */
@@ -25,6 +28,7 @@ export function LoginPage({
   modo,
   erro,
   setErro,
+  aviso,
   temaEscuro,
   onAlternarTema,
   onVoltarDemonstracao,
@@ -49,6 +53,8 @@ export function LoginPage({
 
     setEntrando(true);
     setErro("");
+    // Antes de entrar, para a saída por inatividade não usar o horário de uma visita antiga.
+    marcarEntrada();
     try {
       const { error: signInError } = await supabase.auth.signInWithPassword({
         email: emailInternoDaMatricula(matriculaNormalizada),
@@ -57,7 +63,7 @@ export function LoginPage({
       if (signInError) {
         setErro(
           signInError.code === "user_banned"
-            ? "Seu acesso ainda não foi liberado. Aguarde a aprovação do administrador."
+            ? "Seu acesso não está liberado. Se você acabou de se cadastrar, aguarde a aprovação do administrador; se já usava o sistema, fale com o administrador."
             : "Matrícula ou senha inválidas.",
         );
       }
@@ -168,7 +174,11 @@ export function LoginPage({
                     Esqueci minha senha
                   </button>
                 )}
-                {erro && <p className="login-error" role="alert">{erro}</p>}
+                {erro ? (
+                  <p className="login-error" role="alert">{erro}</p>
+                ) : aviso ? (
+                  <p className="login-aviso" role="status">{aviso}</p>
+                ) : null}
                 <button className="button primary" type="submit" disabled={entrando}>
                   <span>{entrando ? "Entrando..." : "Entrar"}</span>
                   <LogIn size={18} aria-hidden="true" />

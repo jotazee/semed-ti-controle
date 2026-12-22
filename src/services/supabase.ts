@@ -5,6 +5,7 @@ import { statusPc } from "@/lib/controle-ti/pcs";
 import type {
   AcessosUsuario,
   AjusteCartucho,
+  AtividadeTI,
   Cartucho,
   ControleData,
   CorProduto,
@@ -202,11 +203,22 @@ type UsuarioTiRow = {
   acesso_manutencao: string;
 };
 
+type AtividadeTiRow = {
+  id: number;
+  criado_em: string;
+  autor_id: string | null;
+  autor_nome: string;
+  acao: string;
+  alvo: string;
+  detalhes: string;
+};
+
 type UsuarioComAcessosRow = {
   user_id: string;
   nome: string;
   matricula: string;
   papel: "admin" | "operador";
+  ativo: boolean;
   acesso_estoque: string;
   acesso_distribuicao: string;
   acesso_manutencao: string;
@@ -281,6 +293,7 @@ type Database = {
       unidades_escolares: Table<UnidadeEscolarRow, UnidadeEscolarRow>;
       usuarios_ti: Table<UsuarioTiRow, UsuarioTiRow>;
       catalogo_produtos: Table<CatalogoProdutoRow, CatalogoProdutoRow>;
+      atividades_ti: Table<AtividadeTiRow, AtividadeTiRow>;
     };
     Views: Record<string, never>;
     Functions: {
@@ -391,6 +404,17 @@ type Database = {
         };
         Returns: undefined;
       };
+      definir_situacao_usuario_ti: {
+        Args: {
+          p_user_id: string;
+          p_ativo: boolean;
+        };
+        Returns: undefined;
+      };
+      usuario_ti_administrador: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -453,7 +477,36 @@ export async function listarUsuariosTI(client: SupabaseClient): Promise<UsuarioC
     nome: row.nome,
     matricula: row.matricula,
     papel: row.papel,
+    ativo: row.ativo,
     acessos: acessosDoBanco(row),
+  }));
+}
+
+/** Administração: suspende (ativo = false) ou reativa o acesso de um usuário. */
+export async function definirSituacaoUsuarioTI(
+  client: SupabaseClient,
+  userId: string,
+  ativo: boolean,
+): Promise<void> {
+  const { error } = await client.rpc("definir_situacao_usuario_ti", { p_user_id: userId, p_ativo: ativo });
+  if (error) throw error;
+}
+
+/** Administração: as atividades mais recentes (aprovações, acessos, suspensões, exclusões, cancelamentos). */
+export async function listarAtividadesTI(client: SupabaseClient, limite = 300): Promise<AtividadeTI[]> {
+  const { data, error } = await client
+    .from("atividades_ti")
+    .select("id, criado_em, autor_nome, acao, alvo, detalhes")
+    .order("criado_em", { ascending: false })
+    .limit(limite);
+  if (error) throw error;
+  return data.map((row) => ({
+    id: row.id,
+    criadoEm: row.criado_em,
+    autorNome: row.autor_nome,
+    acao: row.acao,
+    alvo: row.alvo,
+    detalhes: row.detalhes,
   }));
 }
 

@@ -57,6 +57,32 @@ Mude os seletores e clique em **Salvar** na linha do usuário. A mudança vale q
 
 Para **excluir** alguém, clique na lixeira da linha e depois em **Confirmar exclusão**. A conta de login é apagada e a pessoa perde o acesso na hora. O histórico do que ela registrou continua mostrando o nome dela. Se ela precisar voltar, faz o cadastro de novo e você aprova. Administradores não podem ser excluídos por essa tela.
 
+Para afastar alguém só por um tempo (férias, licença, troca de setor), prefira **suspender**: clique no ícone de pessoa com um X, ao lado da lixeira, e depois em **Confirmar suspensão**. A pessoa não consegue mais entrar e, se estiver com o sistema aberto, deixa de ver os dados. Nada é apagado: o botão **Reativar** devolve o acesso com os mesmos níveis de antes.
+
+### Registro de atividades
+
+Em **Administração → Registro de atividades** ficam as ações sensíveis, com data, hora e quem fez:
+
+- aprovação e recusa de cadastros;
+- mudanças de acesso, com o nível antes e depois;
+- suspensões, reativações e exclusões de usuários;
+- cancelamentos de atendimentos da manutenção, com o motivo.
+
+Dá para buscar por pessoa ou detalhe e filtrar por ação. Ninguém consegue editar ou apagar essas linhas pelo sistema. A tela mostra as 300 mais recentes.
+
+### Saída automática
+
+Depois de **30 minutos sem uso**, a sessão é encerrada. Isso protege os computadores compartilhados. Um aviso aparece no último minuto, com o botão **Continuar conectado**. Qualquer clique, toque ou tecla conta como uso, em qualquer aba do sistema. O que não foi salvo nos formulários é perdido ao sair.
+
+### Verificação em duas etapas (administradores)
+
+Contas de administrador entram com a senha e, depois, com um código de 6 números de um aplicativo autenticador no celular (Google Authenticator ou Microsoft Authenticator).
+
+- **Na primeira entrada:** o sistema mostra um QR code. No aplicativo, toque em adicionar (+), leia o QR code e digite o código que aparecer.
+- **Nas próximas entradas:** abra o aplicativo e digite o código de **Controle de TI SEMED**.
+- **Se o código for recusado:** confira se o horário do celular está automático.
+- **Perdeu ou trocou o celular?** O responsável pelo Supabase apaga o autenticador antigo, com o comando que está no README, em "Segurança da conta". Na entrada seguinte, a pessoa cadastra o aplicativo de novo.
+
 ## Modo de demonstração e modo local
 
 Há dois modos sem gravação no Supabase:

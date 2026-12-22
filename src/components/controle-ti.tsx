@@ -13,9 +13,11 @@ import { Activity, useState } from "react";
 import type { ReactNode } from "react";
 import { AbaAdmin } from "@/components/admin/aba-admin";
 import { LoginPage } from "@/components/auth/login-page";
+import { VerificacaoDuasEtapas } from "@/components/auth/verificacao-duas-etapas";
 import { PainelInicial } from "@/components/dashboard/painel-inicial";
 import { AbaEstoque } from "@/components/estoque/aba-estoque";
 import { FechamentoMensal } from "@/components/fechamento/fechamento-mensal";
+import { AvisoInatividade } from "@/components/layout/aviso-inatividade";
 import { BannerModo, CartaoMigracao } from "@/components/layout/avisos-sistema";
 import { ModalEmailRecuperacao } from "@/components/layout/modal-email-recuperacao";
 import { Topbar } from "@/components/layout/topbar";
@@ -26,6 +28,7 @@ import { AbaSaidas } from "@/components/saidas/aba-saidas";
 import { GatePage } from "@/components/ui/gate-page";
 import { useAvisos } from "@/hooks/use-avisos";
 import { useImpressao } from "@/hooks/use-impressao";
+import { limparUltimaAtividade, minutosInatividade, useSaidaPorInatividade } from "@/hooks/use-saida-por-inatividade";
 import { useSessaoTI } from "@/hooks/use-sessao-ti";
 import { useTema } from "@/hooks/use-tema";
 import { acessosDoPerfil, podeAlterar, podeVer } from "@/lib/controle-ti/acessos";
@@ -60,14 +63,31 @@ export default function ControleTi() {
     dispensarMigracao,
     tentarCarregarNovamente,
     atualizarEmailRecuperacao,
+    etapaDuasEtapas,
+    concluirDuasEtapas,
   } = useSessaoTI(setMensagem, setErro);
   const { recibo, imprimirRecibo, imprimirAlvo, imprimirEtiqueta } = useImpressao();
   const [aba, setAba] = useState<TabId>("inicio");
   const [loginPreviewLocal, setLoginPreviewLocal] = useState(false);
   const [pedidoAssinatura, setPedidoAssinatura] = useState<PedidoAssinatura | null>(null);
   const [editandoEmail, setEditandoEmail] = useState(false);
+  /** Mostrado na tela de login quando a sessão acabou por falta de uso. */
+  const [avisoLogin, setAvisoLogin] = useState("");
 
   const { modo, usuario, perfil } = sessao;
+  const { segundosRestantes, continuarConectado } = useSaidaPorInatividade(
+    modo === "supabase" && Boolean(usuario),
+    () => {
+      setAvisoLogin(`Sua sessão foi encerrada depois de ${minutosInatividade} minutos sem uso. Entre novamente.`);
+      void sair();
+    },
+  );
+
+  function sairAgora() {
+    limparUltimaAtividade();
+    setAvisoLogin("");
+    void sair();
+  }
   const ehAdmin = perfil?.papel === "admin";
   const acessos = acessosDoPerfil(perfil);
   const podeVisualizarLoginLocal = process.env.NODE_ENV === "development" && modo === "local";
@@ -102,9 +122,23 @@ export default function ControleTi() {
         modo={modo}
         erro={erro}
         setErro={setErro}
+        aviso={avisoLogin}
         temaEscuro={temaEscuro}
         onAlternarTema={alternarTema}
         onVoltarDemonstracao={() => setLoginPreviewLocal(false)}
+      />
+    );
+  }
+
+  if (etapaDuasEtapas && sessao.client) {
+    return (
+      <VerificacaoDuasEtapas
+        client={sessao.client}
+        etapa={etapaDuasEtapas}
+        temaEscuro={temaEscuro}
+        onAlternarTema={alternarTema}
+        onConcluir={concluirDuasEtapas}
+        onSair={sairAgora}
       />
     );
   }
@@ -161,7 +195,7 @@ export default function ControleTi() {
         onAlternarTema={alternarTema}
         onVisualizarLogin={podeVisualizarLoginLocal ? () => setLoginPreviewLocal(true) : undefined}
         onEditarEmail={() => setEditandoEmail(true)}
-        onSair={() => void sair()}
+        onSair={sairAgora}
       >
         <nav className="tabs" aria-label="Seções do sistema">
           {tabs.map((item) => (
@@ -297,6 +331,10 @@ export default function ControleTi() {
           onFechar={() => setPedidoAssinatura(null)}
           onConfirmar={confirmarAssinatura}
         />
+      )}
+
+      {segundosRestantes !== null && (
+        <AvisoInatividade segundos={segundosRestantes} onContinuar={continuarConectado} onSair={sairAgora} />
       )}
 
       {recibo && <ReciboImpressao recibo={recibo} />}

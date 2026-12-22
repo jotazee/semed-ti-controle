@@ -1045,6 +1045,55 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 :root[data-theme="dark"] .confirmar-exclusao { border-color: #7a3434; background: #4c1d1d; }
 :root[data-theme="dark"] .confirmar-exclusao p { color: #fecaca; }
 
+/* Suspensão de usuário */
+.button.warning { background: #b45309; }
+.icon-button.suspender-usuario { color: #b45309; }
+.icon-button.suspender-usuario:hover:not(:disabled) { border-color: #f5c98b; background: #fff4e0; }
+.confirmar-suspensao { border-color: #f5c98b; background: #fff8eb; }
+.confirmar-suspensao p { color: #7a4a07; }
+.badge.acesso-suspenso { background: #fff1d6; color: #8a4b00; padding: 6px 12px; font-size: 12px; }
+.tabela-acessos tr.linha-suspensa td { background: var(--surface-alt); }
+.tabela-acessos tr.linha-suspensa .cartao-titulo strong { color: var(--muted); }
+:root[data-theme="dark"] .icon-button.suspender-usuario { color: #fbbf72; }
+:root[data-theme="dark"] .icon-button.suspender-usuario:hover:not(:disabled) { border-color: #7a5420; background: #4b3413; }
+:root[data-theme="dark"] .confirmar-suspensao { border-color: #7a5420; background: #3d2c12; }
+:root[data-theme="dark"] .confirmar-suspensao p { color: #fde3b8; }
+:root[data-theme="dark"] .badge.acesso-suspenso { background: #4b3413; color: #fbd9a0; }
+
+/* Registro de atividades */
+.atividades-filtros { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+.tabela-atividades td { vertical-align: top; }
+.badge.atividade-perigo { background: #fdeeee; color: #9b1c1c; }
+.badge.atividade-libera { background: #e3f6ea; color: #17663a; }
+.badge.atividade-altera { background: #e0ecf8; color: #0b4f8a; }
+:root[data-theme="dark"] .badge.atividade-perigo { background: #4c1d1d; color: #fecaca; }
+:root[data-theme="dark"] .badge.atividade-libera { background: #153d29; color: #a6e3ba; }
+:root[data-theme="dark"] .badge.atividade-altera { background: #1c3550; color: #a9cdf0; }
+@media screen and (max-width: 640px) {
+  .atividades-filtros { grid-template-columns: 1fr; }
+  table.tabela-cartoes td.cartao-vazio { display: none; }
+}
+
+/* Saída por inatividade */
+.aviso-inatividade { max-width: 440px; }
+.aviso-inatividade .modal-header svg { color: #b45309; flex: 0 0 auto; }
+.aviso-inatividade-contador { font-variant-numeric: tabular-nums; color: #b45309; }
+.login-aviso { margin: 0; padding: 10px 12px; border: 1px solid #f5c98b; border-radius: 8px; background: #fff8eb; color: #7a4a07; font-size: 13px; line-height: 1.45; }
+:root[data-theme="dark"] .login-aviso { border-color: #7a5420; background: #3d2c12; color: #fde3b8; }
+:root[data-theme="dark"] .aviso-inatividade-contador, :root[data-theme="dark"] .aviso-inatividade .modal-header svg { color: #fbbf72; }
+
+/* Verificação em duas etapas */
+.duas-etapas-passos { margin: 0 0 14px; padding-left: 22px; list-style: decimal; color: var(--text); font-size: 14px; line-height: 1.6; }
+.duas-etapas-qr { display: grid; justify-items: center; gap: 10px; margin-bottom: 14px; }
+.duas-etapas-qr img { border: 8px solid #fff; border-radius: 8px; background: #fff; }
+.duas-etapas-qr details { width: 100%; font-size: 13px; color: var(--muted); text-align: center; }
+.duas-etapas-qr summary { cursor: pointer; }
+.duas-etapas-segredo { display: block; margin-top: 6px; word-break: break-all; font-size: 13px; letter-spacing: .5px; }
+.duas-etapas-form { display: grid; gap: 12px; }
+.duas-etapas-form input { font-size: 22px; letter-spacing: 6px; text-align: center; font-variant-numeric: tabular-nums; }
+.gate-card p.duas-etapas-ajuda { margin: 18px 0 10px; color: var(--muted); font-size: 12px; text-align: center; }
+.duas-etapas-sair { width: 100%; }
+
 /* ---------- Celular: tabelas viram cartões e as abas vão para o rodapé ---------- */
 .tab-rotulo-curto { display: none; }
 

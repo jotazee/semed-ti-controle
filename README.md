@@ -42,6 +42,7 @@ Na futura integração, o app deverá enviar os dados do solicitante (escola/set
 18h. Execute [`supabase/migrations/20261217130000_allow_user_deletion.sql`](./supabase/migrations/20261217130000_allow_user_deletion.sql) para o administrador poder excluir usuários. As colunas que guardam quem registrou cada movimento passam a ficar vazias quando a conta é apagada, e o nome continua gravado no registro. A exclusão usa a rota `/api/usuarios/excluir`, que precisa de `SUPABASE_SECRET_KEY` no servidor.
 18i. Execute [`supabase/migrations/20261222140000_add_maintenance_cancellation.sql`](./supabase/migrations/20261222140000_add_maintenance_cancellation.sql) para registrar a data e o motivo ao cancelar um atendimento, mantendo-o no histórico.
 18j. Execute [`supabase/migrations/20261222150000_allow_maintenance_cancellation_stage.sql`](./supabase/migrations/20261222150000_allow_maintenance_cancellation_stage.sql) depois do 18i para a regra de etapas aceitar o cancelamento (com data e motivo) de um atendimento ainda não entregue. Depois de cancelado, o atendimento não muda mais. Sem este passo, o banco recusa o cancelamento com "Transição inválida".
+18k. Execute [`supabase/migrations/20261223120000_add_security_features.sql`](./supabase/migrations/20261223120000_add_security_features.sql) para suspender e reativar usuários, gravar o registro de atividades e exigir o código do autenticador de quem ativou a verificação em duas etapas. Confira em **Authentication > Multi-Factor** que o **TOTP** está ligado (vem ligado por padrão).
 19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
@@ -90,6 +91,18 @@ O código vale 15 minutos, é aceito uma única vez e é bloqueado após 5 tenta
 Em **Administração → Usuários e acessos**, o administrador escolhe para cada usuário o nível em cada área: **Sem acesso** (a aba some e o banco não entrega os dados dela), **Só ver** (consulta, sem registrar nem editar) ou **Ver e alterar**. Administradores sempre têm acesso total. A regra vale também no banco: as políticas de leitura usam `usuario_ti_nivel_acesso(area)`, e um gatilho em `entradas_cartucho`, `ajustes_cartuchos`, `codigos_vinculados` e `saidas` recusa gravações de quem só pode ver. A mudança vale quando a pessoa abre ou atualiza o sistema.
 
 A lixeira da mesma tela exclui o usuário: a rota `/api/usuarios/excluir` confere que quem pede é administrador e apaga a conta de login com a chave secreta. O acesso em `usuarios_ti` sai junto, e o histórico continua com o nome de quem registrou. Administradores e a própria conta não podem ser excluídos por ali.
+
+## Segurança da conta
+
+- **Suspender acesso:** o botão ao lado da lixeira, em **Usuários e acessos**, chama `definir_situacao_usuario_ti`. Ele marca o usuário como inativo e bloqueia o login (`banned_until`). Nada é apagado, e **Reativar** devolve o acesso com os mesmos níveis. Se a pessoa estiver com o sistema aberto, o banco deixa de entregar os dados na hora.
+- **Registro de atividades:** a tabela `atividades_ti` guarda quem aprovou ou recusou cadastros, mudou acessos, suspendeu, reativou ou excluiu usuários, e quem cancelou atendimentos. Os gatilhos fazem a gravação no banco, e a exclusão é gravada pela rota `/api/usuarios/excluir`. Só administradores leem, e ninguém grava, edita ou apaga pelo sistema. Fica em **Administração → Registro de atividades**.
+- **Saída por inatividade:** depois de 30 minutos sem uso em nenhuma aba, a sessão é encerrada. Um aviso aparece 1 minuto antes. Também vale quando o navegador fica fechado: ao abrir de novo depois do prazo, a pessoa precisa entrar de novo. O código fica em [`src/hooks/use-saida-por-inatividade.ts`](./src/hooks/use-saida-por-inatividade.ts).
+- **Verificação em duas etapas (administradores):** depois da senha, o administrador digita o código de 6 números de um aplicativo autenticador. Na primeira entrada, o sistema mostra o QR code para cadastrar o aplicativo. O banco também exige o código: para quem tem o autenticador ativado, `usuario_ti_autorizado`, `usuario_ti_administrador` e `usuario_ti_nivel_acesso` só liberam a sessão verificada (`aal2`).
+  - **Perdeu o celular?** No SQL Editor, apague o autenticador da pessoa, trocando `MATRICULA` pela matrícula dela. Na próxima entrada, ela cadastra o aplicativo de novo:
+    ```sql
+    delete from auth.mfa_factors
+    where user_id = (select user_id from public.usuarios_ti where matricula = 'MATRICULA');
+    ```
 
 ## Proteção contra robôs (Vercel BotID)
 

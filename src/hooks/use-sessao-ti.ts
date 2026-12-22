@@ -23,6 +23,9 @@ import { mensagemErro } from "@/lib/controle-ti/erros";
 import type { ModoOperacao, Notificar, SessaoTI } from "@/lib/controle-ti/sessao";
 import type { ControleData, ModeloProduto, UsuarioTI } from "@/types/controle-ti";
 
+/** Etapa da verificação em duas etapas que falta para um administrador entrar. */
+export type EtapaDuasEtapas = "cadastrar" | "codigo";
+
 const modo: ModoOperacao = demoMode
   ? "demo"
   : !supabaseConfigured || !supabase
@@ -47,6 +50,7 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
   const [candidatoMigracao, setCandidatoMigracao] = useState<ControleData | null>(null);
   const [importando, setImportando] = useState(false);
   const [avisoMigracao, setAvisoMigracao] = useState("");
+  const [etapaDuasEtapas, setEtapaDuasEtapas] = useState<EtapaDuasEtapas | null>(null);
 
   // Demonstração: os exemplos usam a data de hoje, que só pode ser lida no navegador.
   useEffect(() => {
@@ -97,6 +101,7 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
       if (event === "SIGNED_OUT") {
         setDadosDoUsuario(null);
         setPerfil(null);
+        setEtapaDuasEtapas(null);
       }
       setAutenticacaoPronta(true);
     });
@@ -126,6 +131,7 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
         setPerfil(null);
         setDadosDoUsuario(null);
         setErroCarregamentoBanco("");
+        setEtapaDuasEtapas(null);
         const perfilCarregado = await carregarPerfilTI(client, activeUser.id);
         if (!ativo) return;
         if (!perfilCarregado) {
@@ -137,6 +143,18 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
           return;
         }
         setPerfil(perfilCarregado);
+
+        // Administradores só veem os dados depois do código do aplicativo autenticador.
+        if (perfilCarregado.papel === "admin") {
+          const { data: nivel, error: nivelError } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
+          if (!ativo) return;
+          if (nivelError) throw nivelError;
+          if (nivel.currentLevel !== "aal2") {
+            setEtapaDuasEtapas(nivel.nextLevel === "aal2" ? "codigo" : "cadastrar");
+            return;
+          }
+        }
+
         const [remoto, catalogoRemoto] = await Promise.all([
           carregarDados(client),
           carregarCatalogoProdutos(client),
@@ -223,6 +241,12 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     setPerfil((atual) => (atual ? { ...atual, emailRecuperacao: email } : atual));
   }
 
+  /** Depois do código certo: a sessão já está verificada, então carrega os dados. */
+  function concluirDuasEtapas() {
+    setEtapaDuasEtapas(null);
+    setTentativaBanco((tentativa) => tentativa + 1);
+  }
+
   function tentarCarregarNovamente() {
     setErroCarregamentoBanco("");
     setTentativaBanco((tentativa) => tentativa + 1);
@@ -257,6 +281,8 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     candidatoMigracao,
     importando,
     avisoMigracao,
+    etapaDuasEtapas,
+    concluirDuasEtapas,
     sair,
     importarDados,
     dispensarMigracao,

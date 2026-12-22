@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const corpoSchema = z.object({ userId: z.uuid() });
 
-type PerfilRow = { user_id: string; nome: string; papel: string; ativo: boolean };
+type PerfilRow = { user_id: string; nome: string; matricula: string; papel: string; ativo: boolean };
 
 /**
  * Exclui a conta de login de um usuário (só administradores). Precisa da chave
@@ -51,7 +51,7 @@ export async function POST(request: Request) {
 
   const { data: perfis, error: erroPerfis } = await admin
     .from("usuarios_ti")
-    .select("user_id, nome, papel, ativo")
+    .select("user_id, nome, matricula, papel, ativo")
     .in("user_id", [quemPede, userId])
     .returns<PerfilRow[]>();
   if (erroPerfis) {
@@ -62,6 +62,27 @@ export async function POST(request: Request) {
   const solicitante = perfis.find((perfil) => perfil.user_id === quemPede);
   if (!solicitante?.ativo || solicitante.papel !== "admin") {
     return Response.json({ erro: "Somente administradores podem excluir usuários." }, { status: 403 });
+  }
+
+  // Confere com o token de quem pede, para valer a mesma regra do banco
+  // (inclusive o código do autenticador, quando a conta tem duas etapas).
+  const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (chavePublica) {
+    const comoSolicitante = createClient(supabaseUrl, chavePublica, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+      global: { headers: { Authorization: `Bearer ${token}` } },
+    });
+    const { data: ehAdmin, error: erroAdmin } = await comoSolicitante.rpc("usuario_ti_administrador");
+    if (erroAdmin) {
+      console.error("[excluir-usuario] Falha ao conferir o administrador:", erroAdmin);
+      return Response.json({ erro: "Não foi possível excluir o usuário agora." }, { status: 500 });
+    }
+    if (ehAdmin !== true) {
+      return Response.json(
+        { erro: "Confirme o código do autenticador antes de excluir usuários. Entre novamente." },
+        { status: 403 },
+      );
+    }
   }
   const alvo = perfis.find((perfil) => perfil.user_id === userId);
   if (!alvo) {
@@ -78,6 +99,17 @@ export async function POST(request: Request) {
       { erro: "Não foi possível excluir o usuário. Confira se o SQL de exclusão de usuários foi executado no Supabase." },
       { status: 500 },
     );
+  }
+
+  // Registro de atividades. A exclusão já aconteceu; uma falha aqui só vai para o log.
+  const { error: erroAtividade } = await admin.rpc("registrar_atividade_ti", {
+    p_acao: "Excluiu usuário",
+    p_alvo: `${alvo.nome} (matrícula ${alvo.matricula})`,
+    p_detalhes: "",
+    p_autor: quemPede,
+  });
+  if (erroAtividade) {
+    console.error("[excluir-usuario] Falha ao registrar a atividade:", erroAtividade);
   }
 
   return Response.json({ mensagem: `${alvo.nome} foi excluído.` });
