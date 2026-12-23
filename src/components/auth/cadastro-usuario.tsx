@@ -147,7 +147,6 @@ export function CadastroUsuario({ erro, setErro, onVoltar }: CadastroUsuarioProp
                 required
                 value={matricula}
                 onChange={(event) => setMatricula(event.target.value)}
-                placeholder="Ex.: 48013"
               />
             </div>
             <div className="field">

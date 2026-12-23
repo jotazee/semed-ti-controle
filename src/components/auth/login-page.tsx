@@ -151,7 +151,6 @@ export function LoginPage({
                     required
                     value={matricula}
                     onChange={(event) => setMatricula(event.target.value)}
-                    placeholder="Ex.: 48013"
                   />
                 </div>
                 <div className="field">

@@ -120,7 +120,6 @@ export function RecuperarSenha({ erro, setErro, matriculaInicial, onVoltar }: Re
                 required
                 value={matricula}
                 onChange={(event) => setMatricula(event.target.value)}
-                placeholder="Ex.: 48013"
               />
             </div>
             {erro && <p className="login-error" role="alert">{erro}</p>}
