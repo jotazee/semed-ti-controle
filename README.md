@@ -43,6 +43,7 @@ Na futura integração, o app deverá enviar os dados do solicitante (escola/set
 18i. Execute [`supabase/migrations/20261222140000_add_maintenance_cancellation.sql`](./supabase/migrations/20261222140000_add_maintenance_cancellation.sql) para registrar a data e o motivo ao cancelar um atendimento, mantendo-o no histórico.
 18j. Execute [`supabase/migrations/20261222150000_allow_maintenance_cancellation_stage.sql`](./supabase/migrations/20261222150000_allow_maintenance_cancellation_stage.sql) depois do 18i para a regra de etapas aceitar o cancelamento (com data e motivo) de um atendimento ainda não entregue. Depois de cancelado, o atendimento não muda mais. Sem este passo, o banco recusa o cancelamento com "Transição inválida".
 18k. Execute [`supabase/migrations/20261223120000_add_security_features.sql`](./supabase/migrations/20261223120000_add_security_features.sql) para suspender e reativar usuários, gravar o registro de atividades e exigir o código do autenticador de quem ativou a verificação em duas etapas. Confira em **Authentication > Multi-Factor** que o **TOTP** está ligado (vem ligado por padrão).
+18l. Execute [`supabase/migrations/20261223130000_add_ip_rate_limit.sql`](./supabase/migrations/20261223130000_add_ip_rate_limit.sql) para limitar, por IP, os pedidos de cadastro e de recuperação de senha. Sem este passo, as rotas continuam funcionando, só que sem esse limite.
 19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
@@ -103,6 +104,16 @@ A lixeira da mesma tela exclui o usuário: a rota `/api/usuarios/excluir` confer
     delete from auth.mfa_factors
     where user_id = (select user_id from public.usuarios_ti where matricula = 'MATRICULA');
     ```
+
+## Cabeçalhos de segurança e limite por IP
+
+[`next.config.ts`](./next.config.ts) envia em todas as páginas:
+- **Content-Security-Policy:** o navegador só carrega scripts, estilos e imagens do próprio site e só conversa com o Supabase; outros sites não abrem o sistema numa moldura.
+- **Strict-Transport-Security**, **X-Frame-Options**, **X-Content-Type-Options**, **Referrer-Policy**, **Permissions-Policy** (câmera, microfone e localização desligados) e **Cross-Origin-Opener-Policy**.
+
+As rotas de API respondem com `Cache-Control: no-store`. Se um recurso novo de outro endereço for usado (um script, uma fonte ou uma API), ele precisa entrar na política em `next.config.ts`, senão o navegador o bloqueia.
+
+As quatro rotas públicas (`/api/cadastro/*` e `/api/recuperar-senha/*`) também têm limite por IP: 20 pedidos de código e 40 confirmações por hora. O limite fica em [`src/lib/limite-ip.ts`](./src/lib/limite-ip.ts). Ele se soma aos limites por matrícula e por e-mail. O banco guarda só um HMAC do IP, nunca o IP. Os números deixam folga porque a rede da Prefeitura pode sair por um único IP.
 
 ## Proteção contra robôs (Vercel BotID)
 

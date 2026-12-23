@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { bloquearRobo } from "@/lib/botid";
+import { limitarPorIp } from "@/lib/limite-ip";
 import {
   REGEX_MATRICULA,
   aguardarTempoMinimo,
@@ -34,6 +35,8 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
+  const limite = await limitarPorIp(criarClienteAdmin(config), config.segredoCodigo, request, "senha-solicitar");
+  if (limite) return limite;
 
   let corpo: unknown;
   try {

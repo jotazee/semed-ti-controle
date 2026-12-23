@@ -48,6 +48,10 @@ type DatabaseRecuperacao = {
         Args: { p_cadastro_id: number };
         Returns: undefined;
       };
+      registrar_pedido_limitado: {
+        Args: { p_chave: string; p_limite: number; p_janela_minutos: number };
+        Returns: boolean;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;

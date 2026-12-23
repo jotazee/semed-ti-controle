@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bloquearRobo } from "@/lib/botid";
+import { limitarPorIp } from "@/lib/limite-ip";
 import { respostaErroBanco } from "@/lib/cadastro/erros";
 import {
   REGEX_MATRICULA,
@@ -43,6 +44,8 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
+  const limite = await limitarPorIp(criarClienteAdmin(config), config.segredoCodigo, request, "cadastro-confirmar");
+  if (limite) return limite;
 
   let corpo: unknown;
   try {

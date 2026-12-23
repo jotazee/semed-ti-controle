@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bloquearRobo } from "@/lib/botid";
+import { limitarPorIp } from "@/lib/limite-ip";
 import {
   REGEX_MATRICULA,
   SENHA_MAXIMA_BYTES,
@@ -33,6 +34,8 @@ export async function POST(request: Request) {
       { status: 503 },
     );
   }
+  const limite = await limitarPorIp(criarClienteAdmin(config), config.segredoCodigo, request, "senha-redefinir");
+  if (limite) return limite;
 
   let corpo: unknown;
   try {
