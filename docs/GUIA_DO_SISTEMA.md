@@ -70,6 +70,15 @@ Em **Administração → Registro de atividades** ficam as ações sensíveis, c
 
 Dá para buscar por pessoa ou detalhe e filtrar por ação. Ninguém consegue editar ou apagar essas linhas pelo sistema. A tela mostra as 300 mais recentes.
 
+### Cópia de segurança
+
+Em **Administração → Cópia de segurança**, baixe todos os dados do sistema:
+
+- **Planilha (Excel):** uma aba para cada parte do sistema. Serve para consultar.
+- **Arquivo completo (JSON):** guarda tudo exatamente como está no banco. É o que se usa para restaurar.
+
+Faça **uma vez por semana** e guarde o arquivo fora do computador, num drive da Prefeitura, por exemplo. O arquivo tem dados da equipe: não envie para quem não precisa. Cada download fica no registro de atividades.
+
 ### Saída automática
 
 Depois de **30 minutos sem uso**, a sessão é encerrada. Isso protege os computadores compartilhados. Um aviso aparece no último minuto, com o botão **Continuar conectado**. Qualquer clique, toque ou tecla conta como uso, em qualquer aba do sistema. O que não foi salvo nos formulários é perdido ao sair.

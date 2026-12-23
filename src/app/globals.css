@@ -1094,6 +1094,11 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 .gate-card p.duas-etapas-ajuda { margin: 18px 0 10px; color: var(--muted); font-size: 12px; text-align: center; }
 .duas-etapas-sair { width: 100%; }
 
+/* Cópia de segurança */
+.copia-seguranca-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin: 4px 0 14px; }
+.copia-seguranca-nota { margin-bottom: 0; }
+@media screen and (max-width: 640px) { .copia-seguranca-acoes .button { width: 100%; } }
+
 /* ---------- Celular: tabelas viram cartões e as abas vão para o rodapé ---------- */
 .tab-rotulo-curto { display: none; }
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { createHmac, randomInt } from "node:crypto";
+import { createHash, createHmac, randomInt } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
 
@@ -115,6 +115,38 @@ export function criarClienteAdmin(config: ConfiguracaoRecuperacao) {
   return createClient<DatabaseRecuperacao>(config.supabaseUrl, config.chaveSecreta, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
+}
+
+export const ERRO_SENHA_VAZADA =
+  "Essa senha já apareceu em vazamentos de dados na internet e pode ser adivinhada. Escolha outra senha.";
+
+/**
+ * Confere a senha na base pública Have I Been Pwned (Pwned Passwords) sem enviá-la:
+ * só os 5 primeiros caracteres do SHA-1 saem daqui (k-anonimato), e a comparação do
+ * resto acontece neste servidor. Se a consulta falhar ou demorar, a senha é aceita
+ * (a regra de tamanho mínimo continua valendo) e a falha vai para o log.
+ */
+export async function senhaVazada(senha: string): Promise<boolean> {
+  const hash = createHash("sha1").update(senha, "utf8").digest("hex").toUpperCase();
+  const prefixo = hash.slice(0, 5);
+  const sufixo = hash.slice(5);
+  try {
+    const resposta = await fetch(`https://api.pwnedpasswords.com/range/${prefixo}`, {
+      // Add-Padding mistura respostas falsas para quem observa a rede não deduzir o prefixo.
+      headers: { "Add-Padding": "true", "User-Agent": "controle-ti-verificacao-senha" },
+      signal: AbortSignal.timeout(3000),
+      cache: "no-store",
+    });
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    const texto = await resposta.text();
+    return texto.split("\n").some((linha) => {
+      const [sufixoLinha, contagem] = linha.trim().split(":");
+      return sufixoLinha === sufixo && Number(contagem) > 0;
+    });
+  } catch (erro) {
+    console.error("[senha-vazada] Consulta indisponível; senha aceita sem a checagem:", erro instanceof Error ? erro.message : erro);
+    return false;
+  }
 }
 
 export function gerarCodigo(): string {

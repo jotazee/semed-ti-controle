@@ -415,6 +415,10 @@ type Database = {
         Args: Record<string, never>;
         Returns: boolean;
       };
+      exportar_copia_seguranca_ti: {
+        Args: Record<string, never>;
+        Returns: Json;
+      };
     };
     Enums: Record<string, never>;
     CompositeTypes: Record<string, never>;
@@ -490,6 +494,16 @@ export async function definirSituacaoUsuarioTI(
 ): Promise<void> {
   const { error } = await client.rpc("definir_situacao_usuario_ti", { p_user_id: userId, p_ativo: ativo });
   if (error) throw error;
+}
+
+/** Administração: todos os dados do sistema, de uma vez, para a cópia de segurança. */
+export async function exportarCopiaSegurancaTI(client: SupabaseClient): Promise<Record<string, unknown>> {
+  const { data, error } = await client.rpc("exportar_copia_seguranca_ti");
+  if (error) throw error;
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    throw new Error("O banco não devolveu a cópia de segurança.");
+  }
+  return data as Record<string, unknown>;
 }
 
 /** Administração: as atividades mais recentes (aprovações, acessos, suspensões, exclusões, cancelamentos). */

@@ -7,10 +7,12 @@ import {
   SENHA_MAXIMA_BYTES,
   SENHA_MINIMA,
   aguardarTempoMinimo,
+  ERRO_SENHA_VAZADA,
   criarClienteAdmin,
   emailInternoDaMatricula,
   hashCodigo,
   lerConfiguracao,
+  senhaVazada,
 } from "@/lib/recuperacao-senha/servidor";
 
 const corpoSchema = z.object({
@@ -66,6 +68,10 @@ export async function POST(request: Request) {
   }
 
   const { matricula, codigo, senha } = entrada.data;
+  // Antes de usar o código: uma senha recusada não gasta o código da pessoa.
+  if (await senhaVazada(senha)) {
+    return Response.json({ erro: ERRO_SENHA_VAZADA }, { status: 400 });
+  }
   const admin = criarClienteAdmin(config);
   const emailInterno = emailInternoDaMatricula(config, matricula);
 

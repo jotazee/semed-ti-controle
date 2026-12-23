@@ -44,6 +44,7 @@ Na futura integração, o app deverá enviar os dados do solicitante (escola/set
 18j. Execute [`supabase/migrations/20261222150000_allow_maintenance_cancellation_stage.sql`](./supabase/migrations/20261222150000_allow_maintenance_cancellation_stage.sql) depois do 18i para a regra de etapas aceitar o cancelamento (com data e motivo) de um atendimento ainda não entregue. Depois de cancelado, o atendimento não muda mais. Sem este passo, o banco recusa o cancelamento com "Transição inválida".
 18k. Execute [`supabase/migrations/20261223120000_add_security_features.sql`](./supabase/migrations/20261223120000_add_security_features.sql) para suspender e reativar usuários, gravar o registro de atividades e exigir o código do autenticador de quem ativou a verificação em duas etapas. Confira em **Authentication > Multi-Factor** que o **TOTP** está ligado (vem ligado por padrão).
 18l. Execute [`supabase/migrations/20261223130000_add_ip_rate_limit.sql`](./supabase/migrations/20261223130000_add_ip_rate_limit.sql) para limitar, por IP, os pedidos de cadastro e de recuperação de senha. Sem este passo, as rotas continuam funcionando, só que sem esse limite.
+18m. Execute [`supabase/migrations/20261223140000_add_backup_export.sql`](./supabase/migrations/20261223140000_add_backup_export.sql) para habilitar a **Cópia de segurança** em Administração.
 19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
@@ -114,6 +115,11 @@ A lixeira da mesma tela exclui o usuário: a rota `/api/usuarios/excluir` confer
 As rotas de API respondem com `Cache-Control: no-store`. Se um recurso novo de outro endereço for usado (um script, uma fonte ou uma API), ele precisa entrar na política em `next.config.ts`, senão o navegador o bloqueia.
 
 As quatro rotas públicas (`/api/cadastro/*` e `/api/recuperar-senha/*`) também têm limite por IP: 20 pedidos de código e 40 confirmações por hora. O limite fica em [`src/lib/limite-ip.ts`](./src/lib/limite-ip.ts). Ele se soma aos limites por matrícula e por e-mail. O banco guarda só um HMAC do IP, nunca o IP. Os números deixam folga porque a rede da Prefeitura pode sair por um único IP.
+
+## Senhas vazadas e cópia de segurança
+
+- **Senhas vazadas:** no cadastro e no "Esqueci minha senha", o servidor confere a senha nova na base pública [Have I Been Pwned](https://haveibeenpwned.com/Passwords) e recusa as que já apareceram em vazamentos. Só os 5 primeiros caracteres do SHA-1 da senha saem do servidor (k-anonimato). A senha e a matrícula nunca saem. A checagem acontece antes de usar o código enviado por e-mail, então uma senha recusada não gasta o código. Se a consulta falhar ou passar de 3 segundos, a senha é aceita e a falha vai para o log. Fica em `senhaVazada()`, em [`src/lib/recuperacao-senha/servidor.ts`](./src/lib/recuperacao-senha/servidor.ts).
+- **Cópia de segurança:** em **Administração → Cópia de segurança**, o administrador baixa todos os dados, numa planilha Excel (uma aba por tabela) ou num JSON completo, que serve para restaurar. A função `exportar_copia_seguranca_ti()` monta tudo numa consulta só e grava o download no registro de atividades. Ficam de fora só `cadastros_pendentes`, `codigos_recuperacao_senha` e `pedidos_limitados`, que são temporárias ou guardam segredos. No plano gratuito, o Supabase não guarda cópias para baixar, então faça uma por semana e guarde fora do computador.
 
 ## Proteção contra robôs (Vercel BotID)
 

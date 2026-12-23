@@ -3,13 +3,14 @@
 import { Activity, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { CatalogoProdutos } from "@/components/admin/catalogo-produtos";
+import { CopiaSeguranca } from "@/components/admin/copia-seguranca";
 import { RegistroAtividades } from "@/components/admin/registro-atividades";
 import { SolicitacoesAcesso } from "@/components/admin/solicitacoes-acesso";
 import { UsuariosAcessos } from "@/components/admin/usuarios-acessos";
 import type { Notificar, SessaoTI } from "@/lib/controle-ti/sessao";
 import type { ModeloProduto } from "@/types/controle-ti";
 
-type SecaoAdmin = "catalogo" | "solicitacoes" | "usuarios" | "atividades";
+type SecaoAdmin = "catalogo" | "solicitacoes" | "usuarios" | "atividades" | "copia";
 
 type AbaAdminProps = {
   sessao: SessaoTI;
@@ -57,6 +58,14 @@ export function AbaAdmin({ sessao, modelosProduto, setModelosProduto, setMensage
         >
           Registro de atividades
         </button>
+        <button
+          className={`button compact ${secaoAtiva === "copia" ? "primary" : "secondary"}`}
+          type="button"
+          aria-pressed={secaoAtiva === "copia"}
+          onClick={() => setSecaoAtiva("copia")}
+        >
+          Cópia de segurança
+        </button>
       </nav>
 
       <Activity mode={secaoAtiva === "catalogo" ? "visible" : "hidden"}>
@@ -75,6 +84,7 @@ export function AbaAdmin({ sessao, modelosProduto, setModelosProduto, setMensage
       </Activity>
       {/* Só monta ao abrir, para trazer sempre as atividades mais recentes. */}
       {secaoAtiva === "atividades" && <RegistroAtividades sessao={sessao} />}
+      {secaoAtiva === "copia" && <CopiaSeguranca sessao={sessao} setMensagem={setMensagem} setErro={setErro} />}
     </section>
   );
 }
