@@ -45,6 +45,7 @@ Na futura integração, o app deverá enviar os dados do solicitante (escola/set
 18k. Execute [`supabase/migrations/20261223120000_add_security_features.sql`](./supabase/migrations/20261223120000_add_security_features.sql) para suspender e reativar usuários, gravar o registro de atividades e exigir o código do autenticador de quem ativou a verificação em duas etapas. Confira em **Authentication > Multi-Factor** que o **TOTP** está ligado (vem ligado por padrão).
 18l. Execute [`supabase/migrations/20261223130000_add_ip_rate_limit.sql`](./supabase/migrations/20261223130000_add_ip_rate_limit.sql) para limitar, por IP, os pedidos de cadastro e de recuperação de senha. Sem este passo, as rotas continuam funcionando, só que sem esse limite.
 18m. Execute [`supabase/migrations/20261223140000_add_backup_export.sql`](./supabase/migrations/20261223140000_add_backup_export.sql) para habilitar a **Cópia de segurança** em Administração.
+18n. Execute [`supabase/migrations/20261226120000_grant_usuarios_ti_read_to_server.sql`](./supabase/migrations/20261226120000_grant_usuarios_ti_read_to_server.sql) para o servidor poder ler `usuarios_ti` ao excluir um usuário. Sem essa permissão, a exclusão para com "Não foi possível excluir o usuário agora."
 19. Em **Authentication**, mantenha o provedor de e-mail habilitado e desative a criação pública de contas. Revise as solicitações pendentes no SQL Editor:
 
    ```sql
