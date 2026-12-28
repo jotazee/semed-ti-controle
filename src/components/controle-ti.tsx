@@ -235,7 +235,7 @@ export default function ControleTi() {
         </div>
       )}
 
-      <main className="main-content">
+      <main className={aba === "inicio" ? "main-content main-largo" : "main-content"}>
         <BannerModo modo={modo} />
         {candidatoMigracao && (
           <CartaoMigracao

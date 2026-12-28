@@ -4,7 +4,7 @@ Aplicação para controlar o estoque e a distribuição de suprimentos, além do
 
 Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento mensal, consulte o [Guia do sistema](./docs/GUIA_DO_SISTEMA.md).
 
-O painel inicial resume alertas de estoque baixo e computadores pendentes, com atalhos para abrir as áreas relacionadas.
+O painel inicial passa sozinho pelos alertas de estoque baixo, pelos computadores pendentes e pelas distribuições dos últimos 7 dias, com pausa, tela cheia e atalhos para abrir as áreas relacionadas.
 
 ## Protótipo da área de chamados
 

@@ -21,7 +21,7 @@ Aplicação da SEMED para acompanhar suprimentos, movimentações de estoque e e
 
 O sistema oferece:
 
-- Painel inicial com alertas de estoque baixo e computadores pendentes.
+- Painel inicial que passa sozinho pelos alertas de estoque baixo, computadores pendentes, distribuições dos últimos 7 dias e últimas movimentações. Dá para pausar, trocar de quadro e abrir em tela cheia.
 - Cadastro e consulta de suprimentos por código de barras.
 - Controle de estoque compartilhado entre pessoas autorizadas.
 - Registro de entradas, distribuições e correções, com identificação de quem fez a operação.
