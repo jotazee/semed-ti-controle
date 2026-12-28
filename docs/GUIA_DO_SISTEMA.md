@@ -83,6 +83,16 @@ Faça **uma vez por semana** e guarde o arquivo fora do computador, num drive da
 
 Depois de **30 minutos sem uso**, a sessão é encerrada. Isso protege os computadores compartilhados. Um aviso aparece no último minuto, com o botão **Continuar conectado**. Qualquer clique, toque ou tecla conta como uso, em qualquer aba do sistema. O que não foi salvo nos formulários é perdido ao sair.
 
+### Modo TV
+
+Para deixar o painel aberto em uma TV do setor:
+
+1. Cadastre um usuário só para a TV e, em **Administração → Usuários e acessos**, deixe todas as áreas em **Só ver** (ou **Sem acesso**, para não mostrar alguma).
+2. Na TV, entre com esse usuário, abra o menu no canto superior direito e clique em **Modo TV**.
+3. No painel, clique em **Tela cheia**.
+
+Nesse modo, a tela busca os registros a cada 2 minutos e não sai por inatividade, mesmo depois de desligar e ligar a TV. O painel mostra a hora da última atualização e avisa se ficar sem conexão. O modo não liga para quem pode alterar alguma área. Para desligar, use o mesmo menu ou **Sair**.
+
 ### Verificação em duas etapas (administradores)
 
 Contas de administrador entram com a senha e, depois, com um código de 6 números de um aplicativo autenticador no celular (Google Authenticator ou Microsoft Authenticator).

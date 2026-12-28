@@ -18,6 +18,8 @@ type PainelInicialProps = {
   /** Esconde os blocos das áreas que o usuário não pode ver. */
   acessos: AcessosUsuario;
   onAbrirAba: (aba: TabId) => void;
+  /** No modo TV: quando os dados foram buscados e se a última tentativa falhou. */
+  atualizacao: { em: Date; falhou: boolean } | null;
 };
 
 type Quadro = {
@@ -74,7 +76,7 @@ function Barra({ rotulo, valor, porcentagem, alerta }: {
   );
 }
 
-export function PainelInicial({ dados, acessos, onAbrirAba }: PainelInicialProps) {
+export function PainelInicial({ dados, acessos, onAbrirAba, atualizacao }: PainelInicialProps) {
   const hoje = useAgora(60_000);
   /** Cresce ou diminui a cada troca; o quadro atual é o resto da divisão. */
   const [passo, setPasso] = useState(0);
@@ -301,6 +303,12 @@ export function PainelInicial({ dados, acessos, onAbrirAba }: PainelInicialProps
 
       <aside className="painel-lateral">
         <Relogio />
+        {atualizacao && (
+          <p className={`painel-atualizacao ${atualizacao.falhou ? "falhou" : ""}`} role="status">
+            {atualizacao.falhou ? "Sem conexão. Dados de " : "Atualizado em "}
+            {atualizacao.em.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
+          </p>
+        )}
         {verManutencao && (
           <>
             <h3>Computadores pendentes <span>{pendencias.length}</span></h3>

@@ -47,6 +47,8 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
   const [dadosDoUsuario, setDadosDoUsuario] = useState<string | null>(null);
   const [erroCarregamentoBanco, setErroCarregamentoBanco] = useState("");
   const [tentativaBanco, setTentativaBanco] = useState(0);
+  /** Última busca bem-sucedida no banco e se a tentativa mais recente falhou (usados no modo TV). */
+  const [atualizacao, setAtualizacao] = useState<{ em: Date; falhou: boolean } | null>(null);
   const [candidatoMigracao, setCandidatoMigracao] = useState<ControleData | null>(null);
   const [importando, setImportando] = useState(false);
   const [avisoMigracao, setAvisoMigracao] = useState("");
@@ -171,6 +173,7 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
         const migracaoIgnorada = localStorage.getItem(migrationDismissedKey) === activeUser.id;
 
         setDados(remoto);
+        setAtualizacao({ em: new Date(), falhou: false });
         setModelosProduto(catalogoRemoto);
         setDadosDoUsuario(activeUser.id);
         try {
@@ -213,6 +216,33 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
       setErro("Não foi possível encerrar a sessão.");
     } else {
       setDadosDoUsuario(null);
+    }
+  }
+
+  /**
+   * Busca os registros de novo sem tirar a tela do ar. Só para quem não altera nada: não
+   * concorre com gravações em andamento. Se falhar, mantém os dados que já estavam na tela.
+   */
+  async function atualizarDados() {
+    if (!supabase || !usuario) return;
+    if (erroCarregamentoBanco) {
+      tentarCarregarNovamente();
+      return;
+    }
+    if (dadosDoUsuario !== usuario.id) return;
+    try {
+      // Confere o perfil antes: para um usuário suspenso, o banco devolveria listas vazias.
+      const perfilAtual = await carregarPerfilTI(supabase, usuario.id);
+      if (!perfilAtual) {
+        await sair();
+        return;
+      }
+      const remoto = await carregarDados(supabase);
+      setPerfil((atual) => (atual?.userId === perfilAtual.userId ? perfilAtual : atual));
+      setDados(remoto);
+      setAtualizacao({ em: new Date(), falhou: false });
+    } catch {
+      setAtualizacao((atual) => atual && { ...atual, falhou: true });
     }
   }
 
@@ -284,6 +314,8 @@ export function useSessaoTI(setMensagem: Notificar, setErro: Notificar) {
     etapaDuasEtapas,
     concluirDuasEtapas,
     sair,
+    atualizacao,
+    atualizarDados,
     importarDados,
     dispensarMigracao,
     tentarCarregarNovamente,

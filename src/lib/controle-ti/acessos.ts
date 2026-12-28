@@ -30,6 +30,11 @@ export function acessosDoPerfil(perfil: UsuarioTI | null): AcessosUsuario {
 export const podeVer = (nivel: NivelAcesso) => nivel !== "nenhum";
 export const podeAlterar = (nivel: NivelAcesso) => nivel === "alterar";
 
+/** Só consulta em todas as áreas: o único tipo de usuário que pode ficar aberto em uma TV. */
+export function somenteLeitura(perfil: UsuarioTI): boolean {
+  return perfil.papel !== "admin" && !Object.values(perfil.acessos).some(podeAlterar);
+}
+
 export function nivelValido(valor: unknown): NivelAcesso {
   return valor === "nenhum" || valor === "ver" ? valor : "alterar";
 }

@@ -28,10 +28,11 @@ import { AbaSaidas } from "@/components/saidas/aba-saidas";
 import { GatePage } from "@/components/ui/gate-page";
 import { useAvisos } from "@/hooks/use-avisos";
 import { useImpressao } from "@/hooks/use-impressao";
-import { limparUltimaAtividade, minutosInatividade, useSaidaPorInatividade } from "@/hooks/use-saida-por-inatividade";
+import { definirModoTv, useAtualizacaoPeriodica, useModoTv } from "@/hooks/use-modo-tv";
+import { limparUltimaAtividade, marcarEntrada, minutosInatividade, useSaidaPorInatividade } from "@/hooks/use-saida-por-inatividade";
 import { useSessaoTI } from "@/hooks/use-sessao-ti";
 import { useTema } from "@/hooks/use-tema";
-import { acessosDoPerfil, podeAlterar, podeVer } from "@/lib/controle-ti/acessos";
+import { acessosDoPerfil, podeAlterar, podeVer, somenteLeitura } from "@/lib/controle-ti/acessos";
 import { mensagemErro } from "@/lib/controle-ti/erros";
 import { produtosAtivos } from "@/lib/controle-ti/produtos";
 import type { DadosAssinatura, SolicitarAssinatura } from "@/lib/controle-ti/sessao";
@@ -59,6 +60,8 @@ export default function ControleTi() {
     importando,
     avisoMigracao,
     sair,
+    atualizacao,
+    atualizarDados,
     importarDados,
     dispensarMigracao,
     tentarCarregarNovamente,
@@ -75,8 +78,14 @@ export default function ControleTi() {
   const [avisoLogin, setAvisoLogin] = useState("");
 
   const { modo, usuario, perfil } = sessao;
+  const tvMarcada = useModoTv();
+  // A TV fica aberta sem ninguém por perto, então o modo só vale para quem não altera nada.
+  const modoTv = tvMarcada === true && perfil !== null && somenteLeitura(perfil);
+  // Enquanto não dá para saber se é a TV (navegador ou perfil ainda não lidos), não encerra a sessão.
+  const tvIndefinida = tvMarcada === null || (tvMarcada && !perfil);
+  useAtualizacaoPeriodica(modo === "supabase" && Boolean(usuario) && tvMarcada === true && (modoTv || !perfil), atualizarDados);
   const { segundosRestantes, continuarConectado } = useSaidaPorInatividade(
-    modo === "supabase" && Boolean(usuario),
+    modo === "supabase" && Boolean(usuario) && !modoTv && !tvIndefinida,
     () => {
       setAvisoLogin(`Sua sessão foi encerrada depois de ${minutosInatividade} minutos sem uso. Entre novamente.`);
       void sair();
@@ -84,9 +93,25 @@ export default function ControleTi() {
   );
 
   function sairAgora() {
+    definirModoTv(false);
     limparUltimaAtividade();
     setAvisoLogin("");
     void sair();
+  }
+
+  function alternarModoTv() {
+    if (modoTv) {
+      // Recomeça a contagem: durante o modo TV o uso não é registrado.
+      marcarEntrada();
+      definirModoTv(false);
+      setMensagem("Modo TV desligado.");
+    } else if (!perfil || !somenteLeitura(perfil)) {
+      setErro("Na TV, entre com um usuário que tenha todas as áreas em \"Só ver\" ou \"Sem acesso\". O administrador ajusta isso em Usuários e acessos.");
+    } else {
+      definirModoTv(true);
+      setAba("inicio");
+      setMensagem("Modo TV ligado: a tela se atualiza sozinha e não sai por inatividade.");
+    }
   }
   const ehAdmin = perfil?.papel === "admin";
   const acessos = acessosDoPerfil(perfil);
@@ -195,6 +220,8 @@ export default function ControleTi() {
         onAlternarTema={alternarTema}
         onVisualizarLogin={podeVisualizarLoginLocal ? () => setLoginPreviewLocal(true) : undefined}
         onEditarEmail={() => setEditandoEmail(true)}
+        modoTv={modoTv}
+        onAlternarModoTv={alternarModoTv}
         onSair={sairAgora}
       >
         <nav className="tabs" aria-label="Seções do sistema">
@@ -256,7 +283,12 @@ export default function ControleTi() {
         )}
 
         <Activity mode={modoAba("inicio")}>
-          <PainelInicial dados={dados} acessos={acessos} onAbrirAba={abrirAba} />
+          <PainelInicial
+            dados={dados}
+            acessos={acessos}
+            onAbrirAba={abrirAba}
+            atualizacao={modoTv ? atualizacao : null}
+          />
         </Activity>
 
         {verEstoque && (

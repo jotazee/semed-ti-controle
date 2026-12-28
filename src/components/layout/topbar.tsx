@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Eye, LogOut, Mail, Moon, Sun, UserRound } from "lucide-react";
+import { ChevronDown, Eye, LogOut, Mail, Moon, Sun, Tv, UserRound } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -16,6 +16,9 @@ type TopbarProps = {
   onVisualizarLogin?: () => void;
   /** Abre o cadastro do e-mail que recebe os códigos de recuperação de senha. */
   onEditarEmail: () => void;
+  /** Modo TV: atualiza sozinho e não sai por inatividade (só para usuários que não alteram nada). */
+  modoTv: boolean;
+  onAlternarModoTv: () => void;
   onSair: () => void;
   /** As abas do sistema, exibidas no meio da barra. */
   children: ReactNode;
@@ -41,6 +44,8 @@ export function Topbar({
   onAlternarTema,
   onVisualizarLogin,
   onEditarEmail,
+  modoTv,
+  onAlternarModoTv,
   onSair,
   children,
 }: TopbarProps) {
@@ -141,6 +146,12 @@ export function Topbar({
                 <TemaIcone size={16} />
                 <span>{temaEscuro ? "Tema claro" : "Tema escuro"}</span>
               </button>
+              {conectado && perfil && (
+                <button className="user-menu-item" type="button" role="menuitem" onClick={() => escolher(onAlternarModoTv)}>
+                  <Tv size={16} />
+                  <span>{modoTv ? "Desligar modo TV" : "Modo TV"}</span>
+                </button>
+              )}
               {onVisualizarLogin && (
                 <button className="user-menu-item" type="button" role="menuitem" onClick={() => escolher(onVisualizarLogin)}>
                   <Eye size={16} />
