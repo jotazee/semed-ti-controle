@@ -351,9 +351,6 @@ button, input, select { font: inherit; }
 .inventory-heading { align-items: flex-end; gap: 18px; }
 .inventory-filters { display: grid; grid-template-columns: minmax(190px, 1.4fr) repeat(2, minmax(125px, 1fr)); gap: 10px; width: min(620px, 100%); }
 .inventory-filters .field { margin: 0; }
-.pc-history-heading { align-items: flex-end; gap: 18px; }
-.pc-filters { display: grid; grid-template-columns: minmax(220px, 1.5fr) minmax(130px, .7fr); gap: 10px; width: min(570px, 100%); }
-.pc-filters .field { margin: 0; }
 .eyebrow { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
 
 .form-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
@@ -682,8 +679,6 @@ table.tabela-espacada { border-collapse: separate; border-spacing: 0 10px; margi
 }
 .search-field:focus-within { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(15, 85, 150, .12); outline: none; }
 .search-field input { width: 100%; border: 0; outline: 0; background: transparent; color: var(--text); font-size: 13px; }
-.button.outline { border: 1px solid var(--field-border); background: var(--field-background); color: var(--blue); }
-.button.outline:hover { filter: none; background: var(--table-heading); }
 .last-entry .button.compact { min-height: 36px; border-radius: 8px; }
 .segmented { display: inline-flex; overflow: hidden; border: 1px solid var(--field-border); border-radius: 8px; background: var(--field-background); }
 .segmented button { height: 34px; border: 0; padding: 0 12px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; cursor: pointer; }
@@ -762,9 +757,9 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
   .monthly-retention-heading, .monthly-retention-error { align-items: stretch; flex-direction: column; }
   .monthly-retention-actions { align-items: stretch; flex-direction: column; }
   .monthly-retention-actions .button { width: 100%; }
-  .inventory-heading, .pc-history-heading { align-items: stretch; flex-direction: column; }
-  .inventory-filters, .pc-filters { grid-template-columns: 1fr; width: 100%; }
-  .form-grid, .form-grid.modal-fields, .pc-grid { grid-template-columns: 1fr; }
+  .inventory-heading { align-items: stretch; flex-direction: column; }
+  .inventory-filters { grid-template-columns: 1fr; width: 100%; }
+  .form-grid, .form-grid.modal-fields { grid-template-columns: 1fr; }
   .field-small { max-width: none; }
   .toast { top: 88px; left: 10px; right: 10px; }
   .modal-actions { flex-direction: column-reverse; }
@@ -969,7 +964,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 .manutencao-heading { gap: 16px; flex-wrap: wrap; }
 .manutencao-toolbar { display: flex; align-items: center; gap: 10px; }
 .manutencao-toolbar .search-field { width: 280px; }
-.manutencao-filters { grid-template-columns: minmax(220px, 1.5fr) minmax(110px, .6fr) minmax(150px, .8fr); width: min(680px, 100%); }
 .manutencao-historico-filtros { grid-template-columns: minmax(170px, 1.4fr) repeat(3, minmax(78px, .65fr)); width: min(610px, 100%); margin: 0; gap: 8px; }
 .historico-actions { display: flex; flex: 0 0 136px; flex-direction: column; align-items: stretch; gap: 5px; width: 136px; }
 .historico-actions .button { width: 100%; height: 30px; min-height: 30px; justify-content: center; padding: 3px 6px; font-size: 10px; line-height: 12px; white-space: nowrap; }
@@ -979,7 +973,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
 .manutencao-comprovantes-col { width: 64px; min-width: 64px; }
 .manutencao-data-celula { display: grid; gap: 2px; white-space: nowrap; }
 .manutencao-data-celula small { color: var(--muted); font-size: 11px; }
-.manutencao-os-header, .manutencao-os-cell { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .manutencao-historico-tabela { width: 100%; min-width: 0; table-layout: fixed; font-size: 12px; }
 .manutencao-historico-tabela th, .manutencao-historico-tabela td { padding: 7px 6px; }
 .manutencao-historico-tabela th:nth-child(1) { width: 9%; }
@@ -1026,8 +1019,6 @@ td.wrap-cell { min-width: 180px; max-width: 320px; white-space: normal; }
   .historico-actions { flex-basis: 136px; width: 136px; }
   .manutencao-toolbar { width: 100%; }
   .manutencao-toolbar .search-field { flex: 1; width: auto; }
-  .manutencao-filters { grid-template-columns: 1fr 1fr; }
-  .manutencao-filters .field:first-child { grid-column: 1 / -1; }
   .manutencao-historico-filtros { grid-template-columns: 1fr 1fr; }
   .manutencao-historico-filtros .field:first-child { grid-column: 1 / -1; }
 }

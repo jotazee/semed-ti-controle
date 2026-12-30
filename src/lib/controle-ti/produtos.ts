@@ -37,10 +37,10 @@ export function gerarCodigoInterno(tipo: TipoSuprimento, cartuchos: Cartucho[]) 
   return codigo;
 }
 
-export type SituacaoEstoque = "zerado" | "baixo" | "ok";
+type SituacaoEstoque = "zerado" | "baixo" | "ok";
 
 /** Zerado (vermelho), baixo até o limite (amarelo) ou ok (verde). */
-export function situacaoEstoque(estoque: number): SituacaoEstoque {
+function situacaoEstoque(estoque: number): SituacaoEstoque {
   if (estoque <= 0) return "zerado";
   if (estoque <= estoqueBaixoLimite) return "baixo";
   return "ok";

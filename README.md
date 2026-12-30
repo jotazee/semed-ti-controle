@@ -4,13 +4,7 @@ Aplicação para controlar o estoque e a distribuição de suprimentos, além do
 
 Para conhecer os fluxos de uso, as regras de estoque, impressão e fechamento mensal, consulte o [Guia do sistema](./docs/GUIA_DO_SISTEMA.md).
 
-O painel inicial passa sozinho pelos alertas de estoque baixo, pelos computadores pendentes e pelas distribuições dos últimos 7 dias, com pausa, tela cheia e atalhos para abrir as áreas relacionadas.
-
-## Protótipo da área de chamados
-
-A aba **Chamados** é, por enquanto, um protótipo visual local: mostra registros de exemplo e permite testar o agendamento com data, horário e equipe, a saída para atendimento, a conclusão e o cancelamento. A equipe não cadastra chamados manualmente; eles deverão chegar pelo app de celular. Os dados de exemplo ficam somente na memória da página e são descartados ao atualizar; não são enviados ao Supabase nem ao app.
-
-Na futura integração, o app deverá enviar os dados do solicitante (escola/setor, nome, telefone, tipo de problema, descrição e prioridade). O sistema deverá atribuir número, data e status inicial **Recebido**; agendamento, equipe, etapas internas e resultado do atendimento são atualizados pela equipe de TI. A forma segura de receber os pedidos ainda precisa ser implementada; não coloque chaves secretas no aplicativo móvel nem habilite gravação pública direta nas tabelas.
+O painel inicial passa sozinho pelos alertas de estoque baixo, pelos computadores pendentes e pelas distribuições dos últimos 7 dias, com pausa, tela cheia e atalhos para abrir as áreas relacionadas. A coluna da direita mostra o resumo do dia, a previsão de quando cada produto deve acabar e há quanto tempo cada computador está na manutenção.
 
 ## Configuração do Supabase
 

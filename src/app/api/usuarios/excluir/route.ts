@@ -13,9 +13,10 @@ type PerfilRow = { user_id: string; nome: string; matricula: string; papel: stri
 export async function POST(request: Request) {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const chaveSecreta = process.env.SUPABASE_SECRET_KEY;
-  if (!supabaseUrl || !chaveSecreta) {
+  const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!supabaseUrl || !chaveSecreta || !chavePublica) {
     // Só os nomes, nunca os valores.
-    console.error("[excluir-usuario] NEXT_PUBLIC_SUPABASE_URL ou SUPABASE_SECRET_KEY ausente");
+    console.error("[excluir-usuario] NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ou SUPABASE_SECRET_KEY ausente");
     return Response.json({ erro: "A exclusão de usuários não está disponível no momento." }, { status: 503 });
   }
 
@@ -66,23 +67,20 @@ export async function POST(request: Request) {
 
   // Confere com o token de quem pede, para valer a mesma regra do banco
   // (inclusive o código do autenticador, quando a conta tem duas etapas).
-  const chavePublica = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  if (chavePublica) {
-    const comoSolicitante = createClient(supabaseUrl, chavePublica, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      global: { headers: { Authorization: `Bearer ${token}` } },
-    });
-    const { data: ehAdmin, error: erroAdmin } = await comoSolicitante.rpc("usuario_ti_administrador");
-    if (erroAdmin) {
-      console.error("[excluir-usuario] Falha ao conferir o administrador:", erroAdmin);
-      return Response.json({ erro: "Não foi possível excluir o usuário agora." }, { status: 500 });
-    }
-    if (ehAdmin !== true) {
-      return Response.json(
-        { erro: "Confirme o código do autenticador antes de excluir usuários. Entre novamente." },
-        { status: 403 },
-      );
-    }
+  const comoSolicitante = createClient(supabaseUrl, chavePublica, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: ehAdmin, error: erroAdmin } = await comoSolicitante.rpc("usuario_ti_administrador");
+  if (erroAdmin) {
+    console.error("[excluir-usuario] Falha ao conferir o administrador:", erroAdmin);
+    return Response.json({ erro: "Não foi possível excluir o usuário agora." }, { status: 500 });
+  }
+  if (ehAdmin !== true) {
+    return Response.json(
+      { erro: "Confirme o código do autenticador antes de excluir usuários. Entre novamente." },
+      { status: 403 },
+    );
   }
   const alvo = perfis.find((perfil) => perfil.user_id === userId);
   if (!alvo) {
