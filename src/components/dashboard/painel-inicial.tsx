@@ -39,6 +39,13 @@ const segundosPorQuadro = 9;
 const segundosPorItem = 1.2;
 const maximoMovimentacoes = 12;
 const diaMs = 86_400_000;
+/** A previsão usa o ritmo de saídas desta janela e mostra o que acaba dentro do limite. */
+const diasConsumo = 30;
+const limitePrevisao = 30;
+const maximoPrevisao = 4;
+/** Dias na fila a partir dos quais o computador ganha selo amarelo e vermelho. */
+const esperaMedia = 7;
+const esperaLonga = 15;
 
 const etapas: { etapa: EtapaPc; rotulo: string; classe: string }[] = [
   { etapa: "Recebido", rotulo: "Recebido", classe: "" },
@@ -49,13 +56,29 @@ const etapas: { etapa: EtapaPc; rotulo: string; classe: string }[] = [
 const momento = (data: string) => parseDataMovimento(data)?.getTime() ?? 0;
 const plural = (total: number, um: string, varios: string) => (total === 1 ? um : varios);
 
+const inicioDoDia = (dia: Date) => new Date(dia.getFullYear(), dia.getMonth(), dia.getDate()).getTime();
+
+/** Dias de calendário entre a data e hoje. Null sem data válida ou antes de saber o dia de hoje. */
+function diasDesde(data: string | null | undefined, hoje: Date | null) {
+  const valor = data ? parseDataMovimento(data) : null;
+  if (!valor || !hoje) return null;
+  return Math.round((inicioDoDia(hoje) - inicioDoDia(valor)) / diaMs);
+}
+
+/** Selo de quanto tempo o computador está na manutenção: "hoje", "há 1 dia", "há 9 dias". */
+function tempoDeEspera(dias: number | null) {
+  if (dias === null) return null;
+  const texto = dias <= 0 ? "hoje" : `há ${dias} ${plural(dias, "dia", "dias")}`;
+  const classe = dias >= esperaLonga ? "longa" : dias >= esperaMedia ? "media" : "";
+  return { texto, classe };
+}
+
 /** "hoje, 10:20", "ontem, 15:20" ou "12/12, 09:50". */
 function quando(data: string, hoje: Date | null) {
   const valor = parseDataMovimento(data);
   if (!valor) return data;
   const hora = valor.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  const inicioDoDia = (dia: Date) => new Date(dia.getFullYear(), dia.getMonth(), dia.getDate()).getTime();
-  const dias = hoje ? Math.round((inicioDoDia(hoje) - inicioDoDia(valor)) / diaMs) : null;
+  const dias = diasDesde(data, hoje);
   if (dias === 0) return `hoje, ${hora}`;
   if (dias === 1) return `ontem, ${hora}`;
   return `${valor.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" })}, ${hora}`;
@@ -107,19 +130,22 @@ export function PainelInicial({ dados, acessos, onAbrirAba, atualizacao }: Paine
     .sort((a, b) => a.estoque - b.estoque);
   const zerados = estoqueBaixo.filter((produto) => produto.estoque <= 0).length;
 
-  const pendencias = [
+  const computadores = [
     ...dados.pcEscolas.map((pc) => ({ pc, local: pc.escola })),
     ...dados.pcSede.map((pc) => ({ pc, local: pc.setor })),
-  ]
-    .map(({ pc, local }) => ({
-      id: pc.id,
-      local,
-      patrimonio: pc.patrimonio,
-      dataEntrada: pc.dataEntrada,
-      etapa: obterEtapaPc(pc),
-    }))
+  ].map(({ pc, local }) => ({
+    id: pc.id,
+    local,
+    patrimonio: pc.patrimonio,
+    dataEntrada: pc.dataEntrada,
+    // A data da entrega é gravada pelo banco junto com o comprovante.
+    entregueEm: pc.comprovante ? (pc.finalizadoEm ?? pc.comprovante.data) : null,
+    etapa: obterEtapaPc(pc),
+  }));
+  // Os que esperam há mais tempo vêm primeiro.
+  const pendencias = computadores
     .filter((pc) => pc.etapa !== "Entregue" && pc.etapa !== "Cancelado")
-    .sort((a, b) => momento(b.dataEntrada) - momento(a.dataEntrada));
+    .sort((a, b) => momento(a.dataEntrada) - momento(b.dataEntrada));
   const contarEtapa = (etapa: EtapaPc) => pendencias.filter((pc) => pc.etapa === etapa).length;
   const prontos = contarEtapa("Concluído");
 
@@ -133,6 +159,42 @@ export function PainelInicial({ dados, acessos, onAbrirAba, atualizacao }: Paine
     .filter((saida) => momento(saida.data) >= inicioSemana)
     .sort((a, b) => momento(b.data) - momento(a.data));
   const itensSemana = saidasSemana.reduce((total, saida) => total + saida.qtd, 0);
+
+  const deHoje = (data: string | null) => diasDesde(data, hoje) === 0;
+  const resumoHoje: { rotulo: string; valor: number }[] = [];
+  if (verEstoque) {
+    resumoHoje.push({
+      rotulo: "Itens recebidos",
+      valor: dados.entradasCartucho.filter((item) => deHoje(item.data)).reduce((total, item) => total + item.quantidade, 0),
+    });
+  }
+  if (verDistribuicao) {
+    resumoHoje.push({
+      rotulo: "Itens distribuídos",
+      valor: dados.saidas.filter((item) => deHoje(item.data)).reduce((total, item) => total + item.qtd, 0),
+    });
+  }
+  if (verManutencao) {
+    resumoHoje.push(
+      { rotulo: "PCs recebidos", valor: computadores.filter((pc) => deHoje(pc.dataEntrada)).length },
+      { rotulo: "PCs entregues", valor: computadores.filter((pc) => deHoje(pc.entregueEm)).length },
+    );
+  }
+
+  // Previsão: saldo atual dividido pela média diária de saídas dos últimos 30 dias.
+  const inicioConsumo = hoje ? hoje.getTime() - diasConsumo * diaMs : Number.POSITIVE_INFINITY;
+  const consumo = new Map<string, number>();
+  for (const saida of dados.saidas) {
+    if (momento(saida.data) >= inicioConsumo) consumo.set(saida.codigo, (consumo.get(saida.codigo) ?? 0) + saida.qtd);
+  }
+  const previsoes = produtosAtivos(dados.cartuchos)
+    .flatMap((produto) => {
+      const saiu = consumo.get(produto.codigo) ?? 0;
+      if (produto.estoque <= 0 || saiu <= 0) return [];
+      const dias = Math.floor(produto.estoque / (saiu / diasConsumo));
+      return dias <= limitePrevisao ? [{ produto, saiu, dias }] : [];
+    })
+    .sort((a, b) => a.dias - b.dias);
 
   const movimentacoes = [
     ...(verEstoque
@@ -239,7 +301,7 @@ export function PainelInicial({ dados, acessos, onAbrirAba, atualizacao }: Paine
 
   return (
     <section
-      className={`painel-vivo ${pausado ? "pausado" : ""} ${verManutencao ? "" : "sem-lateral"}`}
+      className={`painel-vivo ${pausado ? "pausado" : ""}`}
       aria-label="Painel de acompanhamento"
     >
       <section className="painel-palco" aria-label="Informações em rotação">
@@ -309,6 +371,44 @@ export function PainelInicial({ dados, acessos, onAbrirAba, atualizacao }: Paine
             {atualizacao.em.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}
           </p>
         )}
+        {resumoHoje.length > 0 && (
+          <section className="painel-hoje" aria-labelledby="painelHojeTitulo">
+            <h3 id="painelHojeTitulo">Hoje</h3>
+            <dl>
+              {resumoHoje.map((item) => (
+                <div key={item.rotulo}>
+                  <dt>{item.rotulo}</dt>
+                  <dd>{hoje ? item.valor : "–"}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
+        {(verEstoque || verDistribuicao) && (
+          <section className="painel-previsao" aria-labelledby="painelPrevisaoTitulo">
+            <h3 id="painelPrevisaoTitulo">Previsão de estoque</h3>
+            {previsoes.length ? (
+              <ul>
+                {previsoes.slice(0, maximoPrevisao).map(({ produto, saiu, dias }) => (
+                  <li key={produto.codigo} className={dias <= esperaMedia ? "alerta" : undefined}>
+                    <b>{descreverProduto(produto.tipo, produto.cor, produto.modelo)}</b>
+                    <small>{produto.estoque} un. · saíram {saiu} em {diasConsumo} dias</small>
+                    <span>{dias < 1 ? "acaba hoje" : `~${dias} ${plural(dias, "dia", "dias")}`}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="dashboard-empty">
+                Pelo ritmo de saídas do último mês, nenhum produto acaba nos próximos {limitePrevisao} dias.
+              </p>
+            )}
+            {previsoes.length > maximoPrevisao && (
+              <p className="dashboard-empty">
+                Mais {previsoes.length - maximoPrevisao} {plural(previsoes.length - maximoPrevisao, "produto", "produtos")} podem acabar em até {limitePrevisao} dias.
+              </p>
+            )}
+          </section>
+        )}
         {verManutencao && (
           <>
             <h3>Computadores pendentes <span>{pendencias.length}</span></h3>
@@ -316,11 +416,18 @@ export function PainelInicial({ dados, acessos, onAbrirAba, atualizacao }: Paine
               <Rolagem className="painel-pcs" segundos={pendencias.length * 3}>
                 {pendencias.map((pc) => {
                   const etapa = etapas.find((item) => item.etapa === pc.etapa);
+                  const espera = tempoDeEspera(diasDesde(pc.dataEntrada, hoje));
                   return (
                     <li key={pc.id}>
                       <b>{pc.local}</b>
-                      <small>Patrimônio {pc.patrimonio}</small>
-                      <span className={etapa?.classe}>{etapa?.rotulo}</span>
+                      <small>
+                        Patrimônio {pc.patrimonio} · <span className={`etapa ${etapa?.classe ?? ""}`}>{etapa?.rotulo}</span>
+                      </small>
+                      {espera && (
+                        <span className={`painel-espera ${espera.classe}`} title="Tempo desde a entrada na manutenção">
+                          {espera.texto}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
